@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   AlertActionLink,
@@ -47,8 +47,8 @@ export type SubmissionDetailsProps = {
   onDeleted?: () => void;
   /** Fired after the submission is submitted for validation (close the drawer). */
   onSubmitted?: () => void;
-  /** Fired with the replacement's uuid after the report is resent (open it instead). */
-  onResent?: (newUuid: string) => void;
+  /** Fired with the replacement's uuid, and the uuid it replaces, after a resend. */
+  onResent?: (newUuid: string, replacedUuid: string) => void;
   /** Controlled active tab (the drawer keeps it in the URL); falls back to local state. */
   activeTab?: SubmissionDrawerTab;
   onTabChange?: (tab: SubmissionDrawerTab) => void;
@@ -69,26 +69,6 @@ const statusColor: Record<SubmissionStatus, 'blue' | 'green' | 'grey'> = {
 };
 
 const useStyles = createUseStyles({
-  root: {
-    display: 'flex',
-    flexDirection: 'column',
-    flex: '1 1 auto',
-    minHeight: 0,
-    height: '100%',
-  },
-  list: {
-    flex: '1 1 auto',
-    minHeight: 0,
-    overflowY: 'auto',
-    padding: 'var(--pf-t--global--spacer--md)',
-  },
-  footer: {
-    flex: '0 0 auto',
-    borderTop:
-      'var(--pf-t--global--border--width--divider--default) solid var(--pf-t--global--border--color--default)',
-    padding: 'var(--pf-t--global--spacer--md)',
-    background: 'var(--pf-t--global--background--color--primary--default)',
-  },
   tabBody: {
     paddingTop: 'var(--pf-t--global--spacer--md)',
   },
@@ -101,13 +81,14 @@ const useStyles = createUseStyles({
 });
 
 /**
- * Drawer body for a single clearinghouse submission. The drawer's own head holds
- * the static "Submission details" title; this fills the rest of the panel: a
+ * Drawer body and footer for a single clearinghouse submission, returned as
+ * `LwDrawer` slots (`panelContent` / `panelFooter`) so they share one state. The
+ * drawer's own head holds the static "Submission details" title; the body has a
  * header block (filename — downloadable on its own — status and a one-line
  * package summary, plus a "Download all" archive action), then two tabs:
  * Reproducers (default; the reproducer files with an "Add more reproducers"
  * control) and Packages (a per-ecosystem chart and a filterable package table),
- * above a sticky footer. Submissions created before package parsing have no
+ * above the footer. Submissions created before package parsing have no
  * package summary, so they show the reproducers without tabs. The footer offers
  * delete-all / submit / download-all / "Mark as processed", each shown only when
  * the backend's permission flag for it is set, and is hidden entirely when no
@@ -121,14 +102,14 @@ const useStyles = createUseStyles({
  * On mount it also consumes any reproducer files handed over from the Submissions hero
  * (via PendingReproducersContext) and uploads them, showing skeleton rows.
  */
-const SubmissionDetails = ({
+export const useSubmissionDetailsView = ({
   uuid,
   onDeleted,
   onSubmitted,
   onResent,
   activeTab,
   onTabChange,
-}: SubmissionDetailsProps) => {
+}: SubmissionDetailsProps): { body: ReactNode; footer: ReactNode } => {
   const {
     submission,
     isLoading,
@@ -168,6 +149,14 @@ const SubmissionDetails = ({
   const [invalidFilterKey, setInvalidFilterKey] = useState(0);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [localTab, setLocalTab] = useState<SubmissionDrawerTab>('reproducers');
+  // The drawer swaps uuids in place (a resend opens the replacement), so start fresh.
+  const [stateUuid, setStateUuid] = useState(uuid);
+  if (stateUuid !== uuid) {
+    setStateUuid(uuid);
+    setInvalidFilterKey(0);
+    setConfirm(null);
+    setLocalTab('reproducers');
+  }
   const currentTab = activeTab ?? localTab;
   const handleTabSelect = (tab: SubmissionDrawerTab) => {
     setLocalTab(tab);
@@ -184,15 +173,21 @@ const SubmissionDetails = ({
   }, [uuid]);
 
   if (isLoading) {
-    return (
-      <Bullseye>
-        <Spinner aria-label='Loading submission' />
-      </Bullseye>
-    );
+    return {
+      body: (
+        <Bullseye>
+          <Spinner aria-label='Loading submission' />
+        </Bullseye>
+      ),
+      footer: null,
+    };
   }
 
   if (isError || !mainFile || !submission) {
-    return <Alert variant='danger' isInline isPlain title='Could not load the submission' />;
+    return {
+      body: <Alert variant='danger' isInline isPlain title='Could not load the submission' />,
+      footer: null,
+    };
   }
 
   const handleUploadClick = () => fileInputRef.current?.click();
@@ -370,10 +365,10 @@ const SubmissionDetails = ({
     </>
   );
 
-  return (
-    <div className={classes.root} data-ouia-component-id='submission-details'>
-      <div className={classes.list}>
-        <Stack hasGutter>
+  return {
+    body: (
+      <>
+        <Stack hasGutter data-ouia-component-id='submission-details'>
           <StackItem>
             <Content component='small'>Filename</Content>
           </StackItem>
@@ -512,90 +507,84 @@ const SubmissionDetails = ({
             </>
           )}
         </Stack>
-      </div>
-
-      {showFooter ? (
-        <div className={classes.footer}>
-          <Flex
-            justifyContent={{ default: 'justifyContentFlexEnd' }}
-            alignItems={{ default: 'alignItemsCenter' }}
-            spaceItems={{ default: 'spaceItemsSm' }}
+        {confirm ? (
+          <WarningModal
+            isOpen
+            title={confirm.title}
+            withCheckbox={false}
+            confirmButtonLabel={confirm.confirmLabel}
+            confirmButtonVariant={confirm.confirmVariant ?? ButtonVariant.primary}
+            onConfirm={() => {
+              confirm.action();
+              setConfirm(null);
+            }}
+            onClose={() => setConfirm(null)}
+            ouiaId='submission-details-confirm'
           >
-            {canDelete ? (
-              <FlexItem>
-                <LwButton
-                  variant='danger'
-                  isDisabled={isMutating}
-                  onClick={confirmDeleteAll}
-                  ouiaId='delete-all'
-                >
-                  Delete all
-                </LwButton>
-              </FlexItem>
-            ) : null}
-            {canSubmit ? (
-              <FlexItem>
-                <LwButton
-                  variant='primary'
-                  isLoading={isSubmitting}
-                  isDisabled={isMutating}
-                  onClick={confirmSubmit}
-                  ouiaId='submit-for-validation'
-                >
-                  Submit
-                </LwButton>
-              </FlexItem>
-            ) : null}
-            {canDownload ? (
-              <FlexItem>
-                <LwButton
-                  variant='secondary'
-                  icon={isDownloadingArchive ? undefined : <DownloadIcon />}
-                  isLoading={isDownloadingArchive}
-                  isDisabled={isDownloadingArchive}
-                  onClick={downloadArchive}
-                  ouiaId='download-archive'
-                >
-                  Download all
-                </LwButton>
-              </FlexItem>
-            ) : null}
-            {canProcess ? (
-              <FlexItem>
-                <LwButton
-                  variant='primary'
-                  isLoading={isProcessing}
-                  isDisabled={isMutating}
-                  onClick={confirmProcess}
-                  ouiaId='mark-processed'
-                >
-                  Mark as processed
-                </LwButton>
-              </FlexItem>
-            ) : null}
-          </Flex>
-        </div>
-      ) : null}
-
-      {confirm ? (
-        <WarningModal
-          isOpen
-          title={confirm.title}
-          withCheckbox={false}
-          confirmButtonLabel={confirm.confirmLabel}
-          confirmButtonVariant={confirm.confirmVariant ?? ButtonVariant.primary}
-          onConfirm={() => {
-            confirm.action();
-            setConfirm(null);
-          }}
-          onClose={() => setConfirm(null)}
-          ouiaId='submission-details-confirm'
-        >
-          {confirm.body}
-        </WarningModal>
-      ) : null}
-    </div>
-  );
+            {confirm.body}
+          </WarningModal>
+        ) : null}
+      </>
+    ),
+    footer: showFooter ? (
+      <Flex
+        justifyContent={{ default: 'justifyContentFlexEnd' }}
+        alignItems={{ default: 'alignItemsCenter' }}
+        spaceItems={{ default: 'spaceItemsSm' }}
+      >
+        {canDelete ? (
+          <FlexItem>
+            <LwButton
+              variant='danger'
+              isDisabled={isMutating}
+              onClick={confirmDeleteAll}
+              ouiaId='delete-all'
+            >
+              Delete all
+            </LwButton>
+          </FlexItem>
+        ) : null}
+        {canSubmit ? (
+          <FlexItem>
+            <LwButton
+              variant='primary'
+              isLoading={isSubmitting}
+              isDisabled={isMutating}
+              onClick={confirmSubmit}
+              ouiaId='submit-for-validation'
+            >
+              Submit
+            </LwButton>
+          </FlexItem>
+        ) : null}
+        {canDownload ? (
+          <FlexItem>
+            <LwButton
+              variant='secondary'
+              icon={isDownloadingArchive ? undefined : <DownloadIcon />}
+              isLoading={isDownloadingArchive}
+              isDisabled={isDownloadingArchive}
+              onClick={downloadArchive}
+              ouiaId='download-archive'
+            >
+              Download all
+            </LwButton>
+          </FlexItem>
+        ) : null}
+        {canProcess ? (
+          <FlexItem>
+            <LwButton
+              variant='primary'
+              isLoading={isProcessing}
+              isDisabled={isMutating}
+              onClick={confirmProcess}
+              ouiaId='mark-processed'
+            >
+              Mark as processed
+            </LwButton>
+          </FlexItem>
+        ) : null}
+      </Flex>
+    ) : null,
+  };
 };
-
-export default SubmissionDetails;

@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
 import {
   Alert,
-  Backdrop,
-  DescriptionList,
-  DescriptionListDescription,
-  DescriptionListGroup,
-  DescriptionListTerm,
   EmptyStateActions,
   EmptyStateBody,
   EmptyStateFooter,
@@ -44,6 +38,7 @@ import {
   LwDrawer,
   LwEmptyState,
   LwForm,
+  LwDescriptionList,
   LwLabel,
   LwList,
   LwMenu,
@@ -53,7 +48,6 @@ import {
   LwToggleGroup,
 } from 'kit/components/primitives';
 
-import { useDrawerOverlay } from '../hooks/useDrawerOverlay';
 import { lightwellBeaconPerPageKey } from 'Pages/Lightwell/constants';
 import { FILTER_STATUSES, SEVERITIES, SLA_POLICY_HEADER, statusLabel } from './constants';
 import { buildPipelineMetricSteps } from './pipeline';
@@ -69,7 +63,7 @@ import {
 import type { Severity, Status, Vulnerability } from './types';
 import { useBeaconExport } from './hooks/useBeaconExport';
 import { getVulnerabilityTableCellProps } from './components/vulnerabilityTableStickyColumns';
-import { renderVulnerabilityCell, SEVERITY_COLORS } from './utils/vulnerabilityTableCells';
+import { renderVulnerabilityCell } from './utils/vulnerabilityTableCells';
 import { useBeaconData } from './hooks/useBeaconData';
 import {
   type BeaconVulnerabilityFilters,
@@ -375,10 +369,6 @@ const Beacon = () => {
       ? buildPackageRow({ ...listedPackage.pkg, ...detailSummary })
       : listedPackage;
   const closePackageDetails = useCallback(() => setSelectedPackageId(undefined), []);
-  const packageDrawer = useDrawerOverlay({
-    isExpanded: Boolean(selectedPackage),
-    onClose: closePackageDetails,
-  });
 
   useEffect(() => {
     if (selectedPackageId && !listedPackage && !packageQuery.isFetching) {
@@ -480,9 +470,7 @@ const Beacon = () => {
                   isInline
                   aria-label={`${summary.package} ${summary.version} package details`}
                   aria-expanded={selectedPackage?.id === id}
-                  aria-controls={
-                    packageDrawer.isOverlayMounted ? 'beacon-package-drawer' : undefined
-                  }
+                  aria-controls={selectedPackage ? 'beacon-package-drawer' : undefined}
                   onClick={() => {
                     setDetailPage(1);
                     setDetailPerPage(PACKAGE_VULNERABILITIES_PER_PAGE);
@@ -793,137 +781,90 @@ const Beacon = () => {
           />
         ) : null}
       </PageSection>
-      {packageDrawer.isOverlayMounted &&
-        createPortal(
-          <Backdrop
-            onClick={(event) => {
-              if (event.target === event.currentTarget) closePackageDetails();
-            }}
-          >
-            <LwDrawer
-              className='beacon-package-drawer'
-              position='end'
-              isExpanded={packageDrawer.isOverlayExpanded}
-              onTransitionEnd={packageDrawer.onOverlayTransitionEnd}
-              onPanelClose={closePackageDetails}
-              panelCloseAriaLabel='Close package details'
-              panelProps={{
-                id: 'beacon-package-drawer',
-                className: 'beacon-package-drawer-panel',
-                isGlass: true,
-                defaultSize: 'min(100%, 52rem)',
-                minSize: 'min(100%, 28rem)',
-                maxSize: '100%',
-                resizeAriaLabel: 'Resize package details drawer',
-                focusTrap: {
-                  enabled: true,
-                  elementToFocusOnExpand: '#beacon-package-drawer-title',
-                  'aria-labelledby': 'beacon-package-drawer-title',
-                },
-              }}
-              panelHead={
-                selectedPackage && (
-                  <header className='beacon-package-drawer-header'>
-                    <div className='beacon-package-drawer-title'>
-                      <LwTitle
-                        id='beacon-package-drawer-title'
-                        tabIndex={-1}
-                        headingLevel='h2'
-                        size='lg'
-                      >
-                        {selectedPackage.summary.package}
-                      </LwTitle>
-                      {packageSeverity && (
-                        <LwLabel
-                          variant='outline'
-                          isCompact
-                          color={SEVERITY_COLORS[packageSeverity]}
-                          aria-label={`Highest severity: ${packageSeverity}`}
-                        >
-                          {packageSeverity}
-                        </LwLabel>
-                      )}
-                    </div>
-                    <p>
-                      Version <strong>{selectedPackage.summary.version}</strong> in{' '}
-                      <strong>{selectedPackage.summary.ecosystem}</strong> with{' '}
-                      <strong>{selectedPackage.summary.vulnerabilities}</strong>{' '}
-                      {selectedPackage.summary.vulnerabilities === 1
-                        ? 'vulnerability'
-                        : 'vulnerabilities'}
-                    </p>
-                  </header>
-                )
-              }
-              panelContent={
-                selectedPackage && (
-                  <>
-                    {detailSummary && (
-                      <>
-                        <LwTitle
-                          headingLevel='h3'
-                          size='lg'
-                          className='beacon-package-details-heading'
-                        >
-                          Details
-                        </LwTitle>
-                        <DescriptionList
-                          isHorizontal
-                          isCompact
-                          className='beacon-package-drawer-summary'
-                        >
-                          {PACKAGE_COLUMNS.filter(
-                            ({ key }) =>
-                              key === 'statuses' ||
-                              // A package with no fixed release has nothing to put
-                              // here — drop the row rather than print a bare term.
-                              (key === 'publishedVersions' && selectedPackage.hasPublishedVersion),
-                          ).map(({ key, cell }) => (
-                            <DescriptionListGroup key={key}>
-                              <DescriptionListTerm>{cell}</DescriptionListTerm>
-                              <DescriptionListDescription>
-                                {selectedPackage.summary[key]}
-                              </DescriptionListDescription>
-                            </DescriptionListGroup>
-                          ))}
-                        </DescriptionList>
-                      </>
-                    )}
-                    {detailQuery.isError && !detailQuery.data ? (
-                      <Alert
-                        isInline
-                        variant='danger'
-                        title='Unable to load package vulnerabilities'
-                      />
-                    ) : (
-                      <PackageDetails
-                        key={selectedPackage.id}
-                        pkg={selectedPackage.pkg}
-                        vulnerabilities={detailQuery.data?.vulnerabilities ?? []}
-                        count={detailQuery.data?.count ?? selectedPackage.pkg.vulnerabilityCount}
-                        hasPublishedVersion={selectedPackage.hasPublishedVersion}
-                        isLoading={detailQuery.isLoading}
-                        isPlaceholderData={detailQuery.isPlaceholderData}
-                        pagination={{
-                          widgetId: 'beacon-package-vulnerabilities',
-                          itemCount: detailQuery.data?.count ?? 0,
-                          page: detailPage,
-                          perPage: detailPerPage,
-                          onSetPage: (_event, nextPage) => setDetailPage(nextPage),
-                          onPerPageSelect: (_event, nextPerPage, nextPage) => {
-                            setDetailPerPage(nextPerPage);
-                            setDetailPage(nextPage);
-                          },
-                        }}
-                      />
-                    )}
-                  </>
-                )
-              }
-            />
-          </Backdrop>,
-          document.body,
-        )}
+      <LwDrawer
+        isExpanded={Boolean(selectedPackage)}
+        onPanelClose={closePackageDetails}
+        panelCloseAriaLabel='Close package details'
+        panelProps={{
+          id: 'beacon-package-drawer',
+          resizeAriaLabel: 'Resize package details drawer',
+        }}
+        panelHead={
+          selectedPackage && (
+            <div className='beacon-package-drawer-title'>
+              <LwTitle headingLevel='h2' size='lg'>
+                {selectedPackage.summary.package}
+              </LwTitle>
+              {packageSeverity && (
+                <LwLabel
+                  status={packageSeverity}
+                  aria-label={`Highest severity: ${packageSeverity}`}
+                />
+              )}
+            </div>
+          )
+        }
+        panelDescription={
+          selectedPackage && (
+            <>
+              Version <strong>{selectedPackage.summary.version}</strong> in{' '}
+              <strong>{selectedPackage.summary.ecosystem}</strong> with{' '}
+              <strong>{selectedPackage.summary.vulnerabilities}</strong>{' '}
+              {selectedPackage.summary.vulnerabilities === 1 ? 'vulnerability' : 'vulnerabilities'}
+            </>
+          )
+        }
+        panelContent={
+          selectedPackage && (
+            <>
+              {detailSummary && (
+                <>
+                  <LwTitle headingLevel='h3' size='lg' className='beacon-package-details-heading'>
+                    Details
+                  </LwTitle>
+                  <LwDescriptionList
+                    items={PACKAGE_COLUMNS.filter(
+                      ({ key }) =>
+                        key === 'statuses' ||
+                        // A package with no fixed release has nothing to put
+                        // here — drop the row rather than print a bare term.
+                        (key === 'publishedVersions' && selectedPackage.hasPublishedVersion),
+                    ).map(({ key, cell }) => ({
+                      id: key,
+                      term: cell,
+                      description: selectedPackage.summary[key],
+                    }))}
+                  />
+                </>
+              )}
+              {detailQuery.isError && !detailQuery.data ? (
+                <Alert isInline variant='danger' title='Unable to load package vulnerabilities' />
+              ) : (
+                <PackageDetails
+                  key={selectedPackage.id}
+                  pkg={selectedPackage.pkg}
+                  vulnerabilities={detailQuery.data?.vulnerabilities ?? []}
+                  count={detailQuery.data?.count ?? selectedPackage.pkg.vulnerabilityCount}
+                  hasPublishedVersion={selectedPackage.hasPublishedVersion}
+                  isLoading={detailQuery.isLoading}
+                  isPlaceholderData={detailQuery.isPlaceholderData}
+                  pagination={{
+                    widgetId: 'beacon-package-vulnerabilities',
+                    itemCount: detailQuery.data?.count ?? 0,
+                    page: detailPage,
+                    perPage: detailPerPage,
+                    onSetPage: (_event, nextPage) => setDetailPage(nextPage),
+                    onPerPageSelect: (_event, nextPerPage, nextPage) => {
+                      setDetailPerPage(nextPerPage);
+                      setDetailPage(nextPage);
+                    },
+                  }}
+                />
+              )}
+            </>
+          )
+        }
+      />
     </>
   );
 };

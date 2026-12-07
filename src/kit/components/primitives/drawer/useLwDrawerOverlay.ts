@@ -5,26 +5,25 @@ import {
   type KeyboardEvent,
   type TransitionEvent,
 } from 'react';
-import backdropStyles from '@patternfly/react-styles/css/components/Backdrop/backdrop';
 
 const DRAWER_SLIDE_FALLBACK_MS = 400;
 
-type UseDrawerOverlayProps = {
+type UseLwDrawerOverlayProps = {
   isExpanded: boolean;
   onClose: () => void;
 };
 
-type UseDrawerOverlayResult = {
+type UseLwDrawerOverlayResult = {
   isOverlayMounted: boolean;
   isOverlayExpanded: boolean;
   onOverlayTransitionEnd: (event: TransitionEvent<HTMLElement>) => void;
   onEscape: (event: KeyboardEvent<HTMLElement>) => void;
 };
 
-export const useDrawerOverlay = ({
+export const useLwDrawerOverlay = ({
   isExpanded,
   onClose,
-}: UseDrawerOverlayProps): UseDrawerOverlayResult => {
+}: UseLwDrawerOverlayProps): UseLwDrawerOverlayResult => {
   const [isOverlayMounted, setIsOverlayMounted] = useState(false);
   const [hasEntered, setHasEntered] = useState(false);
   const isOverlayExpanded = isExpanded && hasEntered;
@@ -59,11 +58,9 @@ export const useDrawerOverlay = ({
       }
     };
 
-    document.body.classList.add(backdropStyles.backdropOpen);
     document.addEventListener('keydown', onDocumentEscape);
 
     return () => {
-      document.body.classList.remove(backdropStyles.backdropOpen);
       document.removeEventListener('keydown', onDocumentEscape);
     };
   }, [isOverlayMounted, onClose]);

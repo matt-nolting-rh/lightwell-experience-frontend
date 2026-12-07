@@ -8,9 +8,10 @@ import LightwellEmptyState from '../../components/LightwellEmptyState';
 import { useAdvisoryDrawerParams } from '../hooks/useAdvisoryDrawerParams';
 import type { PackageAdvisoryRemediation } from '../types';
 import AdvisoryFilterDropdown from '../components/AdvisoryFilterDropdown';
+import { LwLabel } from 'kit/components/primitives';
 import CopyLabel from '../components/CopyLabel';
 import PackageVersionTitle from '../components/PackageVersionTitle';
-import { ADVISORY_SEVERITIES, SEVERITY_LABEL_COLORS } from '../utils/severity';
+import { ADVISORY_SEVERITIES } from '../utils/severity';
 import { sortVersionsDesc } from '../utils/versions';
 
 type PackageRemediationsTabProps = {
@@ -165,13 +166,7 @@ const PackageRemediationsTab = ({
                     >
                       {build.advisoryName}
                     </Button>
-                    <Label
-                      isCompact
-                      variant='outline'
-                      color={SEVERITY_LABEL_COLORS[build.severity]}
-                    >
-                      {build.severity}
-                    </Label>
+                    <LwLabel status={build.severity} />
                   </Flex>
                 </Td>
                 <Td dataLabel='Available in'>

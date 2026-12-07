@@ -895,6 +895,7 @@ export function LwDataView({
   const tableSurface =
     panel && !isTrueEmpty ? (
       <LwDrawer
+        overlay={false}
         isExpanded={resolvedIsPanelExpanded}
         isInline={!resolvedResponsive}
         position='start'

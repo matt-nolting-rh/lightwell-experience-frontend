@@ -855,7 +855,7 @@ it('opens a package drawer listing the package CVEs in pipeline order', async ()
   expect(
     drawer.getByRole('heading', { name: mockVulnerabilities[0].componentName }),
   ).toBeInTheDocument();
-  expect(panel.closest('.pf-v6-c-backdrop')?.parentElement).toBe(document.body);
+  expect(panel.closest('.pf-v6-c-drawer')).toHaveClass('pf-m-viewport');
   expect(drawer.getByLabelText(/^Highest severity:/)).toBeInTheDocument();
   expect(drawer.getByText('Statuses')).toBeInTheDocument();
   // One list, sorted into pipeline order — not a table per status.
@@ -946,8 +946,8 @@ it('reports the whole package in the drawer even while filters narrow the table'
   expect(drawer.getByText('CVE-SHOWN')).toBeInTheDocument();
   expect(drawer.getByText('CVE-HIDDEN')).toBeInTheDocument();
   expect(drawerStatuses(panel)).toEqual(['Submitted', 'Published']);
-  // The header counts the whole package too, not the one CVE left in the table.
-  expect(panel.querySelector('.beacon-package-drawer-header')).toHaveTextContent(
+  // The description counts the whole package too, not the one CVE left in the table.
+  expect(panel.querySelector('.pf-v6-c-drawer__description')).toHaveTextContent(
     '2 vulnerabilities',
   );
 });

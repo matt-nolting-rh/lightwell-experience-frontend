@@ -1,9 +1,24 @@
-import type { CSSProperties, HTMLAttributes } from 'react';
+import type { ComponentType, CSSProperties, HTMLAttributes } from 'react';
+import InfoCircleIcon from '@patternfly/react-icons/dist/esm/icons/info-circle-icon';
+import RhUiSeverityCriticalFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-critical-fill-icon';
+import RhUiSeverityImportantFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-important-fill-icon';
+import RhUiSeverityMinorFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-minor-fill-icon';
+import RhUiSeverityModerateFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-moderate-fill-icon';
+import RhUiSeverityNoneFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-none-fill-icon';
+import {
+  t_global_icon_color_severity_critical_default,
+  t_global_icon_color_severity_important_default,
+  t_global_icon_color_severity_minor_default,
+  t_global_icon_color_severity_moderate_default,
+  t_global_icon_color_severity_none_default,
+} from '@patternfly/react-tokens';
 import {
   ClipboardCopyVariant,
   type AlertProps,
   type ButtonProps,
   type CardProps,
+  type DescriptionListProps,
+  type DrawerPanelContentProps,
   type ClipboardCopyProps,
   type DropdownProps,
   type EmptyStateProps,
@@ -141,10 +156,54 @@ export type LwListPassthroughProps = Omit<ListProps, 'children'>;
 /** Defaults for `LwList` — List host; call-site wins via merge. */
 export type LwListConfig = Partial<LwListPassthroughProps>;
 
+// ─── Primitive: LwDescriptionList (PF DescriptionList) ───────────────────────
+
+/** Defaults for `LwDescriptionList` — DescriptionList host; call-site wins via merge. */
+export type LwDescriptionListConfig = Partial<Omit<DescriptionListProps, 'children'>>;
+
 // ─── Primitive: LwLabel (PF Label) ────────────────────────────────────────────
 
 /** Defaults for `LwLabel` — Label host; call-site wins via merge. */
 export type LwLabelConfig = Partial<LabelProps>;
+
+// ─── Shared: status ───────────────────────────────────────────────────────────
+
+/**
+ * Lightwell statuses. Named as the data names them (severity, match), so pages pass
+ * the raw value — `status={v.severity}` — and each kit component maps it to its look.
+ */
+export type LwStatus =
+  | 'techPreview'
+  | 'validated'
+  | 'remediated'
+  | 'predisclosure'
+  | 'critical'
+  | 'important'
+  | 'moderate'
+  | 'low'
+  | 'none'
+  | 'exact'
+  | 'partial'
+  | 'unsupported';
+
+/** What `status` accepts: the status, or the same value capitalized (`'Critical'`). */
+export type LwStatusValue = LwStatus | Capitalize<LwStatus>;
+
+/** A PF token: `var` on screen; `value` where no CSS loads (PDF) or a raw color is needed. */
+export type LwToken = { var: string; value: string };
+
+/**
+ * One status, everywhere it shows. `label` = default text; `icon` / `iconColor` = the
+ * status glyph (`LwLabel`, `LwIcon`) and its paint — also read by charts and the PDF,
+ * which can't use kit CSS. Icon color is a PF token, not a class, for that reason.
+ */
+export type LwStatusLook = Pick<LabelProps, 'color' | 'variant'> & {
+  label?: string;
+  icon?: ComponentType<{ style?: CSSProperties }>;
+  iconColor?: LwToken;
+};
+
+export type LwStatusConfig = Record<LwStatus, LwStatusLook>;
 
 // ─── Primitive: LwEmptyState (root only) ─────────────────────────────────────
 
@@ -268,6 +327,13 @@ export type LwDrawerConfig = Partial<
   Omit<import('@patternfly/react-core').DrawerProps, 'children' | 'ref'>
 >;
 
+/** Defaults for the `LwDrawer` panel (`DrawerPanelContent`), per drawer mode;
+ * call-site `panelProps` win via merge. */
+export type LwDrawerPanelConfig = Record<
+  'overlay' | 'inPlace',
+  Partial<Omit<DrawerPanelContentProps, 'children'>>
+>;
+
 // ─── Primitive: LwCheckbox ────────────────────────────────────────────────────
 
 /** Defaults for `LwCheckbox` — Checkbox host; call-site wins via merge. */
@@ -363,6 +429,8 @@ export interface LwComponentsConfig {
   tooltip: LwTooltipConfig;
   list: LwListConfig;
   label: LwLabelConfig;
+  descriptionList: LwDescriptionListConfig;
+  status: LwStatusConfig;
   emptyState: LwEmptyStateConfig;
   errorState: LwErrorStateConfig;
   skeleton: LwSkeletonConfig;
@@ -372,6 +440,7 @@ export interface LwComponentsConfig {
   clipboardCopy: LwClipboardCopyConfig;
   content: LwContentConfig;
   drawer: LwDrawerConfig;
+  drawerPanel: LwDrawerPanelConfig;
   form: LwFormConfig;
   pageHeader: LwPageHeaderConfig;
   pageHeaderHero: LwPageHeaderHeroConfig;
@@ -410,6 +479,24 @@ export const componentsConfig: LwComponentsConfig = {
   drawer: {
     isPill: true,
   },
+  drawerPanel: {
+    // The standard Lightwell drawer panel: glass and resizable.
+    // Overlay = detail drawer over the page; capped to the viewport on narrow screens.
+    overlay: {
+      isGlass: true,
+      isResizable: true,
+      defaultSize: 'min(100%, 52rem)',
+      minSize: 'min(100%, 28rem)',
+      maxSize: '100%',
+    },
+    // In place = sidebar beside page content (LwDataView filter panel).
+    inPlace: {
+      isGlass: true,
+      isResizable: true,
+      defaultSize: '260px',
+      minSize: '200px',
+    },
+  },
   menu: {
     // No Lightwell-specific Dropdown defaults yet — position / plain land here when decided.
   },
@@ -424,6 +511,49 @@ export const componentsConfig: LwComponentsConfig = {
   },
   label: {
     // No Lightwell-specific Label defaults yet — PF default pattern only (filled, grey).
+  },
+  descriptionList: {
+    // No Lightwell-specific DescriptionList defaults yet — PF default pattern only.
+  },
+  // Shared status map — change a status's look here, once.
+  status: {
+    techPreview: { color: 'purple', icon: InfoCircleIcon },
+    validated: { color: 'purple', variant: 'outline' },
+    remediated: { color: 'orange', variant: 'outline' },
+    predisclosure: { color: 'orange' },
+    critical: {
+      label: 'Critical',
+      color: 'red',
+      icon: RhUiSeverityCriticalFillIcon,
+      iconColor: t_global_icon_color_severity_critical_default,
+    },
+    important: {
+      label: 'Important',
+      color: 'orange',
+      icon: RhUiSeverityImportantFillIcon,
+      iconColor: t_global_icon_color_severity_important_default,
+    },
+    moderate: {
+      label: 'Moderate',
+      color: 'yellow',
+      icon: RhUiSeverityModerateFillIcon,
+      iconColor: t_global_icon_color_severity_moderate_default,
+    },
+    low: {
+      label: 'Low',
+      color: 'blue',
+      icon: RhUiSeverityMinorFillIcon,
+      iconColor: t_global_icon_color_severity_minor_default,
+    },
+    none: {
+      label: 'None',
+      color: 'grey',
+      icon: RhUiSeverityNoneFillIcon,
+      iconColor: t_global_icon_color_severity_none_default,
+    },
+    exact: { label: 'Exact', color: 'green' },
+    partial: { label: 'Partial', color: 'yellow' },
+    unsupported: { label: 'Unsupported', color: 'grey' },
   },
   emptyState: {
     // Root-only harness — no Lightwell-specific EmptyState defaults yet.
@@ -552,6 +682,22 @@ export function getLwLabelDefaults(): LwLabelConfig {
   return { ...componentsConfig.label };
 }
 
+export function getLwDescriptionListDefaults(): LwDescriptionListConfig {
+  return { ...componentsConfig.descriptionList };
+}
+
+/** Resolve a status value (`'critical'` or `'Critical'`); `undefined` if it isn't one. */
+export function toLwStatus(value: string): LwStatus | undefined {
+  const key = value.charAt(0).toLowerCase() + value.slice(1);
+  return key in componentsConfig.status ? (key as LwStatus) : undefined;
+}
+
+/** The look for a status value; empty for an unknown value. */
+export function getLwStatus(value: string): LwStatusLook {
+  const status = toLwStatus(value);
+  return status ? { ...componentsConfig.status[status] } : {};
+}
+
 export function getLwEmptyStateDefaults(): LwEmptyStateConfig {
   return { ...componentsConfig.emptyState };
 }
@@ -601,6 +747,12 @@ export function getLwClipboardCopyDefaults(): LwClipboardCopyConfig {
 
 export function getLwDrawerDefaults(): LwDrawerConfig {
   return { ...componentsConfig.drawer };
+}
+
+export function getLwDrawerPanelDefaults(
+  mode: keyof LwDrawerPanelConfig,
+): LwDrawerPanelConfig[typeof mode] {
+  return { ...componentsConfig.drawerPanel[mode] };
 }
 
 export function getLwPageHeaderDefaults(): LwPageHeaderConfig {

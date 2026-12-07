@@ -16,6 +16,12 @@ export type { LwClipboardCopyProps } from './clipboard-copy/clipboard-copy';
 export { LwContent } from './content/content';
 export type { LwContentProps } from './content/content';
 
+export { LwDescriptionList } from './description-list/description-list';
+export type {
+  LwDescriptionListProps,
+  LwDescriptionListItem,
+} from './description-list/description-list';
+
 export { LwDrawer } from './drawer/drawer';
 export type { LwDrawerProps, LwDrawerResponsiveConfig } from './drawer/drawer';
 
@@ -32,7 +38,8 @@ export { LwIcon } from './icon/icon';
 export type { LwIconProps } from './icon/icon';
 
 export { LwLabel } from './label/label';
-export type { LwLabelProps, LwLabelStatus } from './label/label';
+export type { LwLabelProps } from './label/label';
+export type { LwStatus, LwStatusValue } from 'kit/components/components.config';
 
 export { LwList } from './list/list';
 export type { LwListProps, LwListItem } from './list/list';

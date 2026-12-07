@@ -1,19 +1,9 @@
-import {
-  Button,
-  Content,
-  DescriptionList,
-  DescriptionListDescription,
-  DescriptionListGroup,
-  DescriptionListTerm,
-  Flex,
-  Label,
-  Title,
-} from '@patternfly/react-core';
+import { Button, Content, Flex, Title } from '@patternfly/react-core';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { useState } from 'react';
 
 import type { AdvisoryDetails } from '../types';
-import { SEVERITY_LABEL_COLORS } from '../utils/severity';
+import { LwDescriptionList, LwLabel } from 'kit/components/primitives';
 
 type AdvisoryOverviewTabProps = {
   advisoryName: string;
@@ -31,36 +21,23 @@ const AdvisoryOverviewTab = ({ advisoryName, overview }: AdvisoryOverviewTabProp
       <Title headingLevel='h3' size='lg' className={spacing.mbMd}>
         Details
       </Title>
-      <DescriptionList isHorizontal isCompact className={spacing.mbLg}>
-        <DescriptionListGroup>
-          <DescriptionListTerm>Vulnerability ID</DescriptionListTerm>
-          <DescriptionListDescription>{advisoryName}</DescriptionListDescription>
-        </DescriptionListGroup>
-
-        <DescriptionListGroup>
-          <DescriptionListTerm>Severity</DescriptionListTerm>
-          <DescriptionListDescription>
-            <Flex gap={{ default: 'gapSm' }}>
-              <Label variant='outline' color={SEVERITY_LABEL_COLORS[overview.severity]}>
-                {overview.severity}
-              </Label>
-              <Label variant='outline' color={SEVERITY_LABEL_COLORS[overview.severity]}>
-                {overview.cvssScore}
-              </Label>
-            </Flex>
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-
-        <DescriptionListGroup>
-          <DescriptionListTerm>Released</DescriptionListTerm>
-          <DescriptionListDescription>{overview.released}</DescriptionListDescription>
-        </DescriptionListGroup>
-
-        <DescriptionListGroup>
-          <DescriptionListTerm>Last updated</DescriptionListTerm>
-          <DescriptionListDescription>{overview.lastUpdated}</DescriptionListDescription>
-        </DescriptionListGroup>
-      </DescriptionList>
+      <LwDescriptionList
+        className={spacing.mbLg}
+        items={[
+          { term: 'Vulnerability ID', description: advisoryName },
+          {
+            term: 'Severity',
+            description: (
+              <Flex gap={{ default: 'gapSm' }}>
+                <LwLabel status={overview.severity} />
+                <LwLabel>{overview.cvssScore}</LwLabel>
+              </Flex>
+            ),
+          },
+          { term: 'Released', description: overview.released },
+          { term: 'Last updated', description: overview.lastUpdated },
+        ]}
+      />
 
       <Title headingLevel='h3' size='lg' className={spacing.mbMd}>
         Summary

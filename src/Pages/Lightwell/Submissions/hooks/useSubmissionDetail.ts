@@ -26,8 +26,8 @@ type UseSubmissionDetailOptions = {
   onDeleted?: () => void;
   /** Called after the submission is submitted for validation. */
   onSubmitted?: () => void;
-  /** Called with the replacement submission's uuid after a successful resend. */
-  onResent?: (newUuid: string) => void;
+  /** Called with the replacement submission's uuid, and the uuid it replaces, after a resend. */
+  onResent?: (newUuid: string, replacedUuid: string) => void;
 };
 
 /**
@@ -183,7 +183,7 @@ export const useSubmissionDetail = ({
     } finally {
       setIsResending(false);
       // Don't reopen the drawer if the user closed it while the resend ran.
-      if (isMountedRef.current) onResent?.(created.uuid);
+      if (isMountedRef.current) onResent?.(created.uuid, uuid);
     }
   };
 

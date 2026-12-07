@@ -85,10 +85,6 @@
   vertical-align: middle;
 }
 
-.lightwell-flag-label {
-  margin-right: var(--pf-t--global--spacer--xs);
-}
-
 // Title is a frozen (sticky) column in the vulnerability table. Without a ceiling a
 // long title grows the cell unbounded (the table is width: max-content when sticky) and
 // pushes the scrollable columns off-screen. Cap the width and clamp to two lines; the
@@ -179,35 +175,8 @@
   }
 }
 
-.beacon-package-drawer-header {
-  min-width: 0;
-  padding-inline-end: var(--pf-t--global--spacer--2xl);
-  overflow-wrap: anywhere;
-}
-
 .beacon-package-details-heading {
   margin-block-end: var(--pf-t--global--spacer--md);
-}
-
-.pf-v6-c-description-list.beacon-package-drawer-summary {
-  --pf-v6-c-description-list--m-horizontal__term--width: 10rem;
-
-  margin-block-end: var(--pf-t--global--spacer--lg);
-
-  .pf-v6-c-description-list__term {
-    white-space: nowrap;
-  }
-}
-
-.beacon-package-drawer {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  pointer-events: none;
-}
-
-.beacon-package-drawer-panel {
-  pointer-events: auto;
 }
 
 .beacon-package-drawer-title {
@@ -215,5 +184,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--pf-t--global--spacer--sm);
-  margin-block-end: var(--pf-t--global--spacer--sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
