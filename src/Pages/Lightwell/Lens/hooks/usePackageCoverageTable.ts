@@ -1,78 +1,104 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useDataViewFilters } from '@patternfly/react-data-view/dist/dynamic/Hooks';
-import type { DataViewFilterOption } from '@patternfly/react-data-view/dist/dynamic/DataViewFilters';
-import useDebounce from 'Hooks/useDebounce';
-import { usePaginationLocalStorage } from 'Hooks/tables/usePaginationLocalStorage';
-import { lightwellCoveragePkgsPerPageKey } from 'Pages/Lightwell/constants';
-import type { CoverageReportPackageFilters } from 'services/Lightwell/CoverageReportsApi';
-import { EcosystemInfo } from '../utils/ecosystem';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-export const matchFilterOptions: DataViewFilterOption[] = [
-  { label: 'Exact', value: 'exact' },
-  { label: 'Partial', value: 'partial' },
-  { label: 'None', value: 'none' },
+import type { LwDataViewFilterGroup, LwDataViewFilterValues } from 'kit/components/assemblies';
+import { usePaginationLocalStorage } from 'Hooks/tables/usePaginationLocalStorage';
+import {
+  LIGHTWELL_LENS_USE_MOCK,
+  lightwellCoveragePkgsPerPageKey,
+} from 'Pages/Lightwell/constants';
+import {
+  getMockCoveragePackagesList,
+  MOCK_COVERAGE_PACKAGES_QUERY_KEY,
+} from 'Pages/Lightwell/mockCoveragePackages';
+import type { CoverageReportPackageFilters } from 'services/Lightwell/CoverageReportsApi';
+import { useCoverageReportPackagesQuery } from 'services/Lightwell/CoverageReportsQueries';
+import type { EcosystemInfo } from 'Pages/Lightwell/utils/ecosystem';
+
+const MATCH_FILTER_OPTIONS = [
+  { value: 'exact', label: 'Exact' },
+  { value: 'partial', label: 'Partial' },
+  { value: 'none', label: 'None' },
 ];
 
-const initialFilters: CoverageReportPackageFilters = {
-  search: '',
-  match_status: [],
-  ecosystem: [],
-};
-
-export const usePackageCoverageTable = (ecosystems: EcosystemInfo[]) => {
+/**
+ * The package table's filter, search and page state, and the page of packages they
+ * select. Lifted to the report page so the export reuses the applied `filters`.
+ */
+export const usePackageCoverageTable = (uuid: string, ecosystems: EcosystemInfo[]) => {
   const { page, perPage, onPerPageSelect, onSetPage, setPage } = usePaginationLocalStorage({
     key: lightwellCoveragePkgsPerPageKey,
   });
+  const [filterValues, setFilterValues] = useState<LwDataViewFilterValues>({});
+  const [search, setSearch] = useState('');
 
-  const paginationProps = {
-    page,
-    perPage,
-    onSetPage,
-    onPerPageSelect,
-  };
-
-  const { filters, onSetFilters, clearAllFilters } =
-    useDataViewFilters<CoverageReportPackageFilters>({
-      initialFilters,
-    });
-
-  const debouncedFilters = useDebounce(
-    filters,
-    !filters.search && !filters.match_status?.length && !filters.ecosystem?.length ? 0 : 500,
+  const filters: CoverageReportPackageFilters = useMemo(
+    () => ({
+      search,
+      match_status: filterValues.match_status ?? [],
+      ecosystem: filterValues.ecosystem ?? [],
+    }),
+    [search, filterValues],
   );
 
-  const isFiltered =
-    !!filters.search || !!filters.match_status?.length || !!filters.ecosystem?.length;
-
-  const [filtersActiveAttributeResetKey, setFiltersActiveAttributeResetKey] = useState(0);
-
-  const clearAllFiltersAndResetPage = useCallback(() => {
-    clearAllFilters();
-    setFiltersActiveAttributeResetKey((current) => current + 1);
-    setPage(1);
-  }, [clearAllFilters, setPage]);
-
-  const handleFilterChange = useCallback(
-    (_key: string, newValues: Partial<CoverageReportPackageFilters>) => {
-      onSetFilters(newValues);
-      setPage(1);
-    },
-    [onSetFilters, setPage],
-  );
-
-  const ecosystemFilterOptions: DataViewFilterOption[] = useMemo(
-    () => ecosystems.map((ecosystem) => ({ label: ecosystem.name, value: ecosystem.name })),
+  const filterGroups: LwDataViewFilterGroup[] = useMemo(
+    () => [
+      { id: 'match_status', label: 'Match', options: MATCH_FILTER_OPTIONS },
+      {
+        id: 'ecosystem',
+        label: 'Ecosystem',
+        options: ecosystems.map(({ name }) => ({ value: name, label: name })),
+      },
+    ],
     [ecosystems],
   );
 
+  // A filter or search change starts over from the first page.
+  const onFilterChange = useCallback(
+    (values: LwDataViewFilterValues) => {
+      setFilterValues(values);
+      setPage(1);
+    },
+    [setPage],
+  );
+  const onSearchChange = useCallback(
+    (value: string) => {
+      setSearch(value);
+      setPage(1);
+    },
+    [setPage],
+  );
+
+  const ecosystemNames = ecosystems.map(({ name }) => name);
+  const mockQuery = useQuery({
+    queryKey: [MOCK_COVERAGE_PACKAGES_QUERY_KEY, page, perPage, filters, ecosystemNames],
+    queryFn: () => getMockCoveragePackagesList(page, perPage, filters, ecosystemNames),
+    placeholderData: keepPreviousData,
+    staleTime: 60000,
+    enabled: LIGHTWELL_LENS_USE_MOCK,
+  });
+  const apiQuery = useCoverageReportPackagesQuery(
+    uuid,
+    page,
+    perPage,
+    filters,
+    !LIGHTWELL_LENS_USE_MOCK,
+  );
+  const { data, isLoading, isError, isPlaceholderData } = LIGHTWELL_LENS_USE_MOCK
+    ? mockQuery
+    : apiQuery;
+
   return {
     filters,
-    debouncedFilters,
-    isFiltered,
-    clearAllFiltersAndResetPage,
-    filtersActiveAttributeResetKey,
-    handleFilterChange,
-    paginationProps,
-    ecosystemFilterOptions,
+    filterGroups,
+    filterValues,
+    onFilterChange,
+    search,
+    onSearchChange,
+    pagination: { page, perPage, onSetPage, onPerPageSelect, itemCount: data?.meta.count ?? 0 },
+    packages: data?.data ?? [],
+    isLoading,
+    isError,
+    isPlaceholderData,
   };
 };

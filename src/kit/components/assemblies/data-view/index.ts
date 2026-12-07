@@ -8,6 +8,13 @@ export type {
   LwDataViewManageColumn,
   ColumnManagementModalColumn,
 } from './data-view';
+export { LwValue } from './data-view-cells';
+export type {
+  LwDataViewFilters,
+  LwDataViewFilterGroup,
+  LwDataViewFilterValues,
+} from './data-view-filters';
+export type { LwDataViewItem, LwDataViewCellType, LwValueProps } from './data-view-cells';
 
 export { LwDataViewToolbar } from './data-view-toolbar/data-view-toolbar';
 export type {

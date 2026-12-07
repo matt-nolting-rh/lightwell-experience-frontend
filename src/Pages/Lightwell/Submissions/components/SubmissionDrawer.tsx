@@ -1,6 +1,6 @@
 import { useRef, type PropsWithChildren } from 'react';
 
-import { LwDrawer, LwTitle } from 'kit/components/primitives';
+import { LwDrawer } from 'kit/components/primitives';
 
 import { useSubmissionDetailsView } from './SubmissionDetails';
 import { useSubmissionDrawerParams } from '../hooks/useSubmissionDrawerParams';
@@ -36,17 +36,14 @@ const SubmissionDrawer = ({ children }: SubmissionDrawerProps) => {
 
   return (
     <LwDrawer
+      panelScope='page'
       isExpanded={isDrawerExpanded}
       onPanelClose={closeDrawer}
       panelProps={{
         id: 'lightwell-submission-details-panel',
         resizeAriaLabel: 'Resize submission details drawer',
       }}
-      panelHead={
-        <LwTitle headingLevel='h2' size='lg'>
-          Submission details
-        </LwTitle>
-      }
+      panelTitle='Submission details'
       panelContent={openUuid ? details.body : null}
       panelFooter={openUuid ? details.footer : null}
     >

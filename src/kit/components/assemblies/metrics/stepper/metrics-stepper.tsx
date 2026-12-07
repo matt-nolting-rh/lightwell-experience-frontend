@@ -12,12 +12,15 @@ import RhUiErrorFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-erro
 import RhUiWarningFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-warning-fill-icon';
 import type { ReactNode } from 'react';
 
+import { t_global_border_color_nonstatus_gray_default } from '@patternfly/react-tokens';
+
 import {
   getLwMetricsStepperDefaults,
+  getLwStatus,
   mergeClassNames,
   mergeComponentProps,
+  type LwStatusValue,
 } from 'kit/components/components.config';
-import { lightwellConfig, type LwStepIconColorKey } from 'kit/lightwell.config';
 import './metrics-stepper.css';
 
 /** PF default step icons — mirrored so we can wrap them for icon-target tooltips. */
@@ -30,9 +33,10 @@ const PF_VARIANT_ICONS: Partial<Record<NonNullable<ProgressStepProps['variant']>
 
 /** One step descriptor for slot-build mode — maps onto PF `ProgressStep`. */
 export type LwMetricsStep = {
-  id: string;
-  /** Step title (`ProgressStep` children). */
-  label: ReactNode;
+  /** Step id. Default: the status. */
+  id?: string;
+  /** Step title (`ProgressStep` children). Default: the status label. */
+  label?: ReactNode;
   /**
    * Tooltip on the **step icon** (not the title). Titles stay plain text.
    * Both unhydrated and hydrated.
@@ -45,22 +49,38 @@ export type LwMetricsStep = {
   value?: ReactNode;
   /**
    * PF `ProgressStep` variant when hydrated (structure / default glyphs).
-   * Unhydrated forces `pending`. Prefer `color` for Lightwell icon fills.
+   * Default: `pending` when `value` is 0, else `default`. Unhydrated forces `pending`.
+   * Prefer `status` for Lightwell icons and fills.
    */
   variant?: ProgressStepProps['variant'];
   /** PF `isCurrent` — in-progress step when hydrated. */
   isCurrent?: boolean;
   /**
-   * Custom step icon (PF `icon` passthrough). Overrides the variant default icon.
-   * Prefer PF/React-icons glyphs — see Progress stepper “With custom icons”.
+   * Custom step icon (PF `icon` passthrough). Overrides the status / variant icon.
    */
   icon?: ReactNode;
   /**
-   * Icon **background** from `lightwellConfig.colors.stepIcon`.
-   * Call site maps domain → key (Beacon assigns a distinct key per pipeline step).
-   * Applied when hydrated via `--lw-metrics-step-icon-bg`.
+   * Status (registry in `components.config.ts`): default icon and label, and the icon
+   * **background** paint when hydrated (`--lw-metrics-step-icon-bg`). Raw data values
+   * work (`'Fix in Progress'`).
    */
-  color?: LwStepIconColorKey;
+  status?: LwStatusValue;
+};
+
+/** Neutral paint needs a dark glyph to stay legible. */
+const MUTED_PAINT = t_global_border_color_nonstatus_gray_default.var;
+
+/** Fill `label` / `icon` from the step's status. */
+const withStatus = (step: LwMetricsStep): LwMetricsStep => {
+  if (step.status == null) {
+    return step;
+  }
+  const { label, icon: Glyph } = getLwStatus(step.status);
+  return {
+    ...step,
+    label: step.label ?? label,
+    icon: step.icon ?? (Glyph ? <Glyph /> : undefined),
+  };
 };
 
 type LwMetricsStepperOwnedProps = {
@@ -138,7 +158,7 @@ const renderStepTitle = (step: LwMetricsStep): ReactNode => (
  * Logic harness: host = `ProgressStepper`. Plug-and-play — no product coupling.
  *
  * Structure from PatternFly (`variant`, `isCurrent`, `icon`, alignment). Compact is not used.
- * Icon **fill** from tenant config via `steps[].color` → `stepIcon` tokens.
+ * Icon, label and fill from the status registry via `steps[].status`.
  * Hydrated `value` stacks above the label (PF Truncate on string/number counts).
  * Count + text spans are always present — CSS hides the title pre-hydrate.
  * Tooltips target the step **icon**.
@@ -171,10 +191,12 @@ export function LwMetricsStepper({
 
   return (
     <ProgressStepper {...stepperProps}>
-      {steps.map((step) => {
-        const titleId = `${step.id}-title`;
+      {steps.map((stepProp) => {
+        const step = withStatus(stepProp);
+        const stepId = step.id ?? String(step.status);
+        const titleId = `${stepId}-title`;
         const variant: ProgressStepProps['variant'] = isHydrated
-          ? (step.variant ?? 'default')
+          ? (step.variant ?? (step.value === 0 ? 'pending' : 'default'))
           : 'pending';
         const baseIcon = resolveStepIcon(step, variant);
         const icon =
@@ -189,14 +211,12 @@ export function LwMetricsStepper({
             : undefined;
 
         const colorToken =
-          isHydrated && step.color != null
-            ? lightwellConfig.colors.stepIcon[step.color]
-            : undefined;
+          isHydrated && step.status != null ? getLwStatus(step.status).paint?.var : undefined;
 
         return (
           <ProgressStep
-            key={step.id}
-            id={step.id}
+            key={stepId}
+            id={stepId}
             titleId={titleId}
             variant={variant}
             isCurrent={isHydrated ? Boolean(step.isCurrent) : false}
@@ -206,7 +226,7 @@ export function LwMetricsStepper({
               colorToken != null
                 ? mergeClassNames(
                     'lw-m-color',
-                    step.color === 'none' ? 'lw-m-color-muted-fg' : undefined,
+                    colorToken === MUTED_PAINT ? 'lw-m-color-muted-fg' : undefined,
                   )
                 : undefined
             }

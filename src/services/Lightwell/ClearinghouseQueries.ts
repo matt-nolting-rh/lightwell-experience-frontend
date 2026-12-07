@@ -36,20 +36,21 @@ export const useSubmissionQuery = (uuid: string) =>
     enabled: !!uuid,
   });
 
-// No `meta` error toast: SubmissionPackagesTable renders an inline error state.
+// No `meta` error toast: the packages table renders an inline error state.
 // The package list is fixed once the submission is created, so it never goes stale.
 export const useSubmissionPackagesQuery = (
   uuid: string,
   page: number,
   perPage: number,
   filters: ClearinghouseSubmissionPackageFilters,
+  enabled = true,
 ) =>
   useQuery({
     queryKey: [CLEARINGHOUSE_SUBMISSION_PACKAGES_KEY, uuid, page, perPage, filters],
     queryFn: () => listSubmissionPackages(uuid, perPage, (page - 1) * perPage, filters),
     placeholderData: keepPreviousData,
     staleTime: Infinity,
-    enabled: !!uuid,
+    enabled: enabled && !!uuid,
   });
 
 // Errors are handled inline by the calling hook (useSubmissions) so it can

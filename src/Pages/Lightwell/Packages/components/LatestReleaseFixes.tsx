@@ -1,13 +1,11 @@
-import { Content, Flex, FlexItem, Icon, Title } from '@patternfly/react-core';
+import { Flex, FlexItem, Icon } from '@patternfly/react-core';
+import { LwContent, LwTitle } from 'kit/components/primitives';
 import { RhUiSecuredIcon } from '@patternfly/react-icons';
 
-import FixBySeverityStat from './FixBySeverityStat';
-import FixesCard from './FixesCard';
+import { LwMetricsCard } from 'kit/components/assemblies';
+import { lightwellConfig } from 'kit/lightwell.config';
 import type { AdvisorySeverityCounts } from '../hooks/useLatestReleaseFixes';
 import { pluralize } from '../utils/format';
-import type { AdvisorySeverity } from '../utils/severity';
-
-const DISPLAYED_SEVERITIES: AdvisorySeverity[] = ['Critical', 'Important', 'Moderate', 'Low'];
 
 type LatestReleaseFixesProps = {
   total: number;
@@ -30,25 +28,27 @@ const LatestReleaseFixes = ({ total, counts }: LatestReleaseFixesProps) => {
               <RhUiSecuredIcon />
             </Icon>
           ) : null}
-          <Title headingLevel='h3' size='lg'>
+          <LwTitle headingLevel='h3' size='lg'>
             {fixesTotal > 0
               ? `${fixesTotal} new backported ${pluralize(fixesTotal, 'fix', 'fixes')} in this release`
               : 'No new backported fixes in this release'}
-          </Title>
+          </LwTitle>
         </Flex>
       </FlexItem>
       {fixesTotal !== 0 ? (
-        <FixesCard>
-          {DISPLAYED_SEVERITIES.map((severity) => (
-            <FixBySeverityStat key={severity} severity={severity} counts={counts} />
-          ))}
-        </FixesCard>
+        <LwMetricsCard
+          ouiaId='lightwell-fixes-card'
+          items={lightwellConfig.vulnerabilitySeverity.scale.map((severity) => ({
+            status: severity,
+            value: counts[severity],
+          }))}
+        />
       ) : null}
       {fixesTotal === 0 ? (
         <FlexItem>
-          <Content component='p'>
+          <LwContent component='p'>
             Released to support a dependency update with no new fixes included.
-          </Content>
+          </LwContent>
         </FlexItem>
       ) : null}
     </Flex>

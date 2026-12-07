@@ -1,9 +1,9 @@
-import { Button, Content, Flex, Title } from '@patternfly/react-core';
+import { Button, Flex } from '@patternfly/react-core';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { useState } from 'react';
 
 import type { AdvisoryDetails } from '../types';
-import { LwDescriptionList, LwLabel } from 'kit/components/primitives';
+import { LwContent, LwDescriptionList, LwLabel, LwTitle } from 'kit/components/primitives';
 
 type AdvisoryOverviewTabProps = {
   advisoryName: string;
@@ -18,9 +18,9 @@ const AdvisoryOverviewTab = ({ advisoryName, overview }: AdvisoryOverviewTabProp
 
   return (
     <div className={spacing.ptLg}>
-      <Title headingLevel='h3' size='lg' className={spacing.mbMd}>
+      <LwTitle headingLevel='h3' size='lg' className={spacing.mbMd}>
         Details
-      </Title>
+      </LwTitle>
       <LwDescriptionList
         className={spacing.mbLg}
         items={[
@@ -39,19 +39,19 @@ const AdvisoryOverviewTab = ({ advisoryName, overview }: AdvisoryOverviewTabProp
         ]}
       />
 
-      <Title headingLevel='h3' size='lg' className={spacing.mbMd}>
+      <LwTitle headingLevel='h3' size='lg' className={spacing.mbMd}>
         Summary
-      </Title>
-      <Content component='p' className={spacing.mbMd}>
+      </LwTitle>
+      <LwContent component='p' className={spacing.mbMd}>
         {overview.summary || '—'}
-      </Content>
+      </LwContent>
       {overview.details && (
         <>
-          <Content component='p'>
+          <LwContent component='p'>
             {hasLongDetails && !showFullDetails
               ? `${overview.details.slice(0, DETAILS_PREVIEW_LENGTH).trimEnd()}…`
               : overview.details}
-          </Content>
+          </LwContent>
           {hasLongDetails && (
             <Button variant='link' isInline onClick={() => setShowFullDetails((open) => !open)}>
               {showFullDetails ? 'Show less' : 'Show more'}

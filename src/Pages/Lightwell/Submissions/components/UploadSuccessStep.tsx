@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import {
   Alert,
   ButtonVariant,
-  Content,
   Flex,
   FlexItem,
   Icon,
@@ -13,7 +12,7 @@ import {
 import { WarningModal } from '@patternfly/react-component-groups';
 import { CheckCircleIcon } from '@patternfly/react-icons';
 
-import { LwButton } from 'kit/components/primitives';
+import { LwButton, LwContent } from 'kit/components/primitives';
 
 import { useSubmissionDetail } from '../hooks/useSubmissionDetail';
 import { useSubmissionDrawerParams } from '../hooks/useSubmissionDrawerParams';
@@ -87,9 +86,9 @@ const UploadSuccessStep = ({ uuid, onSubmitted, onOpenedInDrawer }: UploadSucces
             </Icon>
           </FlexItem>
           <FlexItem>
-            <Content component='p'>
+            <LwContent component='p'>
               <code>{submission?.name}</code> was successfully uploaded and saved
-            </Content>
+            </LwContent>
           </FlexItem>
         </Flex>
       </StackItem>

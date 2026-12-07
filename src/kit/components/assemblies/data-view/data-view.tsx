@@ -26,6 +26,7 @@ import type { DataViewTableBasicProps } from '@patternfly/react-data-view/dist/d
 import {
   CardBody,
   CardHeader,
+  CardTitle,
   EmptyStateActions,
   EmptyStateBody,
   EmptyStateFooter,
@@ -57,6 +58,8 @@ import { LwButton } from '../../primitives/button/button';
 import { LwCard } from '../../primitives/card/card';
 import { LwDrawer, type LwDrawerResponsiveConfig } from '../../primitives/drawer/drawer';
 import { LwEmptyState } from '../../primitives/empty-state/empty-state';
+import { LwErrorState } from '../../primitives/error-state/error-state';
+import { LwTitle } from '../../primitives/title/title';
 import {
   LwDataViewToolbar,
   type LwDataViewSearchProps,
@@ -64,6 +67,18 @@ import {
   type LwDataViewPanelToggleProps,
 } from './data-view-toolbar/data-view-toolbar';
 import { DataViewInternalContext } from './data-view-context';
+import {
+  countFilterValues,
+  LwDataViewFilterForm,
+  useDebouncedSearch,
+  type LwDataViewFilters,
+} from './data-view-filters';
+import {
+  buildItemRows,
+  resolveColumns,
+  type LwDataViewCellType,
+  type LwDataViewItem,
+} from './data-view-cells';
 import './data-view.css';
 
 // ─── Public types ─────────────────────────────────────────────────────────────
@@ -82,12 +97,23 @@ import './data-view.css';
  */
 export type LwDataViewTh = {
   cell: ReactNode;
+  /** Cell type for record `items` (D31). Default: text. */
+  type?: LwDataViewCellType;
+  /** Record field shown as a secondary line (text / `statusLabel`) or popover body (`statusIcon`). */
+  detail?: string;
+  /** Record field holding the accessible name (`link`), when the visible text alone is ambiguous. */
+  label?: string;
+  /** Record field whose status renders as an `LwLabel` after the value (text columns). */
+  status?: string;
+  /** Pin from the start edge; the kit computes offsets and the trailing border. */
+  isSticky?: boolean;
   /**
-   * Optional stable identifier for this column. Only required when the
-   * column also appears in `manageColumns.columns` — it's how `LwDataView`
-   * correlates a catalog entry back to PF's column-management state.
+   * Stable identifier: the record field for `items` (D31), and the
+   * `manageColumns.columns` correlation key.
    */
   key?: string;
+  /** `false` → skipped (with `items`), so one catalog can feed `columns` and `manageColumns`. */
+  isShown?: boolean;
   props?: ThProps & {
     /**
      * `true` opts this column in to automatic sort injection. Omit (or set
@@ -234,7 +260,20 @@ type LwDataViewOwnedProps = {
    * Supports PF `Td` passthrough via `props`, including `isStickyColumn` /
    * `hasLeftBorder` / `hasRightBorder` for sticky columns, and `sortValue` for
    * content-based sort (D16) — see `LwDataViewTd`. */
-  rows: LwDataViewTr[];
+  rows?: LwDataViewTr[];
+  /**
+   * Records (`{ id, ...fields }`) — the kit builds every cell from `item[column.key]`
+   * by the column's `type` (D31). Wins over `rows`.
+   */
+  items?: LwDataViewItem[];
+  /** `link` columns: called with the record when its link is activated. */
+  onItemSelect?: (item: LwDataViewItem) => void;
+  /** `link` columns: which records link (default: all). */
+  isItemSelectable?: (item: LwDataViewItem) => boolean;
+  /** `link` columns: the selected record's link reports `aria-expanded`. */
+  selectedItemId?: string;
+  /** Table heading (e.g. `Vulnerabilities (12)`): card title, or above the table when cardless. */
+  title?: ReactNode;
   /** Table body states to render per `activeState`. */
   bodyStates?: Partial<Record<DataViewState, ReactNode>>;
   headStates?: Partial<Record<DataViewState, ReactNode>>;
@@ -276,6 +315,16 @@ type LwDataViewOwnedProps = {
    * Toolbar is hidden during `activeState === DataViewState.loading`.
    */
   search?: LwDataViewSearchProps;
+  /**
+   * Filters as data (D32): `{ groups, values, onChange }`. Builds the `panel` body
+   * (checkbox groups + Reset), the panel toggle, the `Filters (n)` title, and the empty
+   * state's active-filter facts. A `panel` passed alongside wins (passthrough).
+   */
+  filters?: LwDataViewFilters;
+  /** Renders the error body (D34) — `LwErrorState` with `errorState` copy. */
+  isError?: boolean;
+  /** Error body copy. Defaults: "Unable to load data" + a connection hint. */
+  errorState?: { titleText?: string; bodyText?: string };
   /**
    * Pagination for the built-in top toolbar. Omit `page`/`perPage`/`onSetPage`/
    * `onPerPageSelect` for uncontrolled behavior — `LwDataView` owns page state
@@ -352,8 +401,8 @@ type LwDataViewOwnedProps = {
   containerOuiaId?: string;
   /** Opt-in drawer panel body content. When provided, wraps the table in `LwDrawer`. */
   panel?: ReactNode;
-  /** Optional drawer panel head content. Only meaningful when `panel` is provided. */
-  panelHead?: ReactNode;
+  /** Drawer panel heading (→ `LwDrawer` `panelTitle`). Only meaningful when `panel` is provided. */
+  panelTitle?: ReactNode;
   /**
    * Drawer close handler — renders a close button in the panel head.
    * When `panelToggle` is provided, its `onToggle` is used automatically;
@@ -371,23 +420,22 @@ type LwDataViewOwnedProps = {
   /** PF `DrawerPanelContent` passthrough. */
   panelProps?: Omit<DrawerPanelContentProps, 'children'>;
   /**
-   * Responsive drawer behavior — viewport-driven mode switching.
-   * Defaults to `{}` (responsive) when `panel` is provided.
-   * Pass an explicit config to override breakpoints, or `false` to opt out
-   * and use a static inline drawer.
+   * Where the panel sits inline beside the table (default: at `2xl` and above); below
+   * it, the standard drawer overlay. The panel starts open where it sits inline.
    */
-  responsive?: LwDrawerResponsiveConfig | false;
+  responsive?: LwDrawerResponsiveConfig;
   /**
    * Opt-in column management. `LwDataView` renders `ColumnManagementModal` and
    * manages its open state. The built-in toolbar renders the "Manage columns"
    * trigger automatically when this is set. Pass the full column catalog
    * (shown and hidden) as `columns` — `LwDataView` derives PF's
    * `ColumnManagementModalColumn[]`, including which columns can't be
-   * toggled off, internally.
+   * toggled off, internally. `onApply` hands back the same catalog in the
+   * modal's order with `isShown` updated — store it as the new `columns`.
    */
   manageColumns?: {
     columns: LwDataViewManageColumn[];
-    onApply: (columns: ColumnManagementModalColumn[]) => void;
+    onApply: (columns: LwDataViewManageColumn[]) => void;
     onReset: () => void;
   };
 };
@@ -451,9 +499,10 @@ function stripRowSortValues(row: LwDataViewTr): DataViewTr {
  *
  * - **Toolbar** — opt-out: pass `search` / `pagination` / `panelToggle` to get
  *   the toolbar rendered internally. Hidden during loading automatically.
- * - **State** — pass `isLoading` and let the assembly derive `loading` / `empty`
- *   states automatically. Explicit `activeState` available for callers using
- *   `useTableActiveState` hooks or needing error state.
+ * - **State** — pass `isLoading` / `isError` and let the assembly derive `loading` /
+ *   `error` / `empty` states. Explicit `activeState` still wins.
+ * - **Filters** — pass `filters` (data) and `search`; the panel, count, Reset and
+ *   debounce are the assembly's (D32 / D33).
  * - **Sort** — off by default (a half-working sort against server-paginated
  *   data silently produces wrong cross-page ordering). Opt in per-column via
  *   `LwDataViewTh.props.isSortable = true` once the call site owns correct
@@ -474,16 +523,24 @@ export function LwDataView({
   isLoading,
   isPlaceholderData,
   activeState,
-  columns,
-  rows,
+  columns: columnsProp,
+  rows: rowsProp,
+  items,
+  onItemSelect,
+  isItemSelectable,
+  selectedItemId,
+  title,
   bodyStates,
   headStates,
   emptyState,
   onSortChange,
-  search,
+  search: searchProp,
+  filters,
+  isError,
+  errorState,
   pagination,
   isResident,
-  panelToggle,
+  panelToggle: panelToggleProp,
   toolbarSlot,
   showBottomPagination,
   isCompact,
@@ -494,8 +551,8 @@ export function LwDataView({
   wrapperClassName,
   wrapperStyle,
   containerOuiaId,
-  panel,
-  panelHead,
+  panel: panelProp,
+  panelTitle: panelTitleProp,
   onPanelClose,
   isPanelExpanded,
   panelProps,
@@ -509,10 +566,49 @@ export function LwDataView({
     isCardless: defaultCardless,
     defaultPerPage,
     builtInPaginationItemProps,
+    stickyMinWidth: _stickyMinWidth,
+    searchDebounceMs,
     ...pfDefaults
   } = getLwDataViewDefaults();
+  void _stickyMinWidth; // read by the cell builder; kept off PF's table props
   const compact = isCompact ?? defaultCompact ?? false;
   const cardless = isCardless ?? defaultCardless ?? false;
+
+  // ─── Filters + search (D32 / D33) ─────────────────────────────────────────
+  // `search` below is the toolbar's view (typed text, debounced out); `searchProp.value`
+  // is the applied search. The panel, its title and toggle come from `filters` unless
+  // the call site passes its own.
+  const { search, clear: clearSearch } = useDebouncedSearch(searchProp, searchDebounceMs ?? 0);
+  const selectedFilterCount = countFilterValues(filters);
+  const activeFilterCount = selectedFilterCount + (searchProp?.value.trim() ? 1 : 0);
+  const resetFilters = useCallback(() => {
+    filters?.onChange({});
+    clearSearch();
+  }, [filters, clearSearch]);
+  const panel =
+    panelProp ??
+    (filters ? (
+      <LwDataViewFilterForm
+        filters={filters}
+        onReset={activeFilterCount > 0 ? resetFilters : undefined}
+      />
+    ) : undefined);
+  const panelTitle =
+    panelTitleProp ??
+    (filters ? `Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}` : undefined);
+  const panelToggle = panelToggleProp ?? (filters ? {} : undefined);
+
+  // ─── Columns + rows (D31) ─────────────────────────────────────────────────
+  // Visible columns with sticky props resolved; `items` build their cells here,
+  // so everything below works on one `rows` shape whichever way the page passed data.
+  const { columns, sticky } = useMemo(() => resolveColumns(columnsProp), [columnsProp]);
+  const rows: LwDataViewTr[] = useMemo(
+    () =>
+      items
+        ? buildItemRows(items, columns, sticky, { onItemSelect, isItemSelectable, selectedItemId })
+        : (rowsProp ?? []),
+    [items, rowsProp, columns, sticky, onItemSelect, isItemSelectable, selectedItemId],
+  );
 
   // ─── Active state derivation ──────────────────────────────────────────────
   // Explicit `activeState` wins (backward compat for callers using
@@ -520,6 +616,7 @@ export function LwDataView({
   // and `rows`: loading → skeleton; empty rows → empty state; else normal render.
   const derivedActiveState: DataViewState | undefined = (() => {
     if (isLoading) return DataViewState.loading;
+    if (isError) return DataViewState.error;
     if (rows.length === 0) return DataViewState.empty;
     return undefined;
   })();
@@ -539,6 +636,11 @@ export function LwDataView({
       }
     | undefined
   >(undefined);
+
+  // Sort is tracked by column index: when the visible column set changes (manage
+  // columns, a different catalog), a stale index would point at another field — clear it.
+  const columnSignature = columns.map((column, index) => column.key ?? index).join('\u0000');
+  useEffect(() => setActiveSort(undefined), [columnSignature]);
 
   const handleSortColumn = useCallback(
     (columnIndex: number, direction: 'asc' | 'desc') => {
@@ -612,16 +714,8 @@ export function LwDataView({
     return ordered.map(stripRowSortValues);
   }, [rows, activeSort]);
 
-  // ─── Responsive default ───────────────────────────────────────────────────
-  // When `panel` is provided, default to responsive `{}` (overlay below `2xl`,
-  // inline at `2xl`+). Pass `responsive={false}` to keep a static inline drawer.
-  const resolvedResponsive: LwDrawerResponsiveConfig | undefined = panel
-    ? responsive === false
-      ? undefined
-      : (responsive ?? {})
-    : responsive === false
-      ? undefined
-      : responsive;
+  // The panel sits inline at `2xl`+ unless the call site moves the breakpoint.
+  const inlineAt = responsive?.inline ?? '2xl';
 
   // ─── Panel expanded: breakpoint-owned default, call-site override ────────
   // Presentational state — a page should never need to decide whether the
@@ -634,9 +728,7 @@ export function LwDataView({
   // explicitly takes full control (controlled mode) — the escape hatch for
   // the rare case a page genuinely needs to own this.
   const bp = useLwBreakpoint();
-  const isDefaultExpanded = resolvedResponsive
-    ? isBreakpointAtLeast(bp, resolvedResponsive.inline ?? '2xl')
-    : true;
+  const isDefaultExpanded = isBreakpointAtLeast(bp, inlineAt);
 
   const [internalExpanded, setInternalExpanded] = useState(isDefaultExpanded);
   const prevDefaultExpandedRef = useRef(isDefaultExpanded);
@@ -682,11 +774,13 @@ export function LwDataView({
   // `pagination.itemCount` means results exist beyond this (empty) page, so
   // the pagination controls must stay reachable. Placeholder rows are never
   // the real data, so they are not true empty either.
-  const hasActiveFilters = emptyState?.hasActiveFilters ?? false;
+  const hasActiveFilters = emptyState?.hasActiveFilters ?? selectedFilterCount > 0;
+  const onClearFilters = emptyState?.onClearFilters ?? (filters ? resetFilters : undefined);
   const isTrueEmpty =
     useExternalEmptyState &&
     !isPlaceholderData &&
     !hasActiveFilters &&
+    // Typed text, not the applied search: the box must not vanish mid-typing.
     !search?.value &&
     !((pagination?.itemCount ?? 0) > 0);
   // Reset / search live in the toolbar that true empty unmounts. If one of them
@@ -772,6 +866,17 @@ export function LwDataView({
 
   const mergedBodyStates: Partial<Record<DataViewState, ReactNode>> = {
     [DataViewState.loading]: callerLoadingBody ?? defaultLoadingBody,
+    [DataViewState.error]: (
+      <LwErrorState
+        titleText={errorState?.titleText ?? 'Unable to load data'}
+        bodyText={
+          errorState?.bodyText ??
+          'There was an error retrieving data. Check your connection and reload the page.'
+        }
+        // A fragment drops the default footer CTA.
+        customFooter={<></>}
+      />
+    ),
     ...otherBodyStates,
     ...(callerEmptyBody ? { [DataViewState.empty]: callerEmptyBody } : {}),
   };
@@ -790,10 +895,10 @@ export function LwDataView({
       variant={EmptyStateVariant.sm}
     >
       {emptyBodyText ? <EmptyStateBody>{emptyBodyText}</EmptyStateBody> : null}
-      {!isTrueEmpty && emptyState?.onClearFilters ? (
+      {!isTrueEmpty && onClearFilters ? (
         <EmptyStateFooter>
           <EmptyStateActions>
-            <LwButton variant='primary' onClick={emptyState.onClearFilters}>
+            <LwButton variant='primary' onClick={onClearFilters}>
               Reset filters
             </LwButton>
           </EmptyStateActions>
@@ -865,7 +970,8 @@ export function LwDataView({
         title: column.cell,
         isShown: column.isShown,
         isShownByDefault: column.isShownByDefault,
-        isUntoggleable: index === 0 || column.props?.isStickyColumn === true,
+        isUntoggleable:
+          index === 0 || column.isSticky === true || column.props?.isStickyColumn === true,
       })) ?? [],
     [manageColumns],
   );
@@ -895,15 +1001,14 @@ export function LwDataView({
   const tableSurface =
     panel && !isTrueEmpty ? (
       <LwDrawer
-        overlay={false}
+        panelRole='filter'
+        responsive={{ inline: inlineAt }}
         isExpanded={resolvedIsPanelExpanded}
-        isInline={!resolvedResponsive}
         position='start'
         panelContent={panel}
-        panelHead={panelHead}
+        panelTitle={panelTitle}
         onPanelClose={resolvedOnPanelClose}
         panelProps={panelProps}
-        responsive={resolvedResponsive}
       >
         {tableAndEmptyState}
       </LwDrawer>
@@ -911,12 +1016,20 @@ export function LwDataView({
       tableAndEmptyState
     );
 
+  const titleNode =
+    title != null ? (
+      <LwTitle headingLevel='h3' className='lw-c-data-view__title'>
+        {title}
+      </LwTitle>
+    ) : null;
+
   // PF's DataView wraps every top-level child in a StackItem via
   // Children.map, including falsy ones (`false`, `undefined`) — an absent
   // slot still produces an empty StackItem that eats space. Filter before
   // handing children to DataView so Children.map never sees the gaps.
   const dataViewChildren = (
     [
+      ['title', cardless && titleNode],
       ['toolbar', cardless && builtInToolbarNode],
       ['children', children],
       ['table', tableSurface],
@@ -949,7 +1062,12 @@ export function LwDataView({
     dataViewElement
   ) : (
     <LwCard className='lw-c-data-view-card'>
-      {builtInToolbarNode && <CardHeader>{builtInToolbarNode}</CardHeader>}
+      {titleNode || builtInToolbarNode ? (
+        <CardHeader>
+          {titleNode ? <CardTitle>{titleNode}</CardTitle> : null}
+          {builtInToolbarNode}
+        </CardHeader>
+      ) : null}
       <CardBody>{dataViewElement}</CardBody>
     </LwCard>
   );
@@ -963,7 +1081,13 @@ export function LwDataView({
           onClose={() => setIsColumnModalOpen(false)}
           appliedColumns={derivedAppliedColumns}
           applyColumns={(cols) => {
-            manageColumns.onApply(cols);
+            // Map the modal's key + visibility back onto the full catalog entries.
+            manageColumns.onApply(
+              cols.flatMap((col) => {
+                const entry = manageColumns.columns.find(({ key }) => key === col.key);
+                return entry ? [{ ...entry, isShown: col.isShown ?? false }] : [];
+              }),
+            );
             setIsColumnModalOpen(false);
           }}
           onReset={manageColumns.onReset}

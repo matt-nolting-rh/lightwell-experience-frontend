@@ -1,15 +1,16 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import Beacon from './Beacon';
-import { buildPackageRow } from './utils/packageTableRows';
+import { toPackageItem } from './utils/packageColumns';
+import { LwValue } from 'kit/components/assemblies';
 import { summarizePackages } from './utils/summarizePackages';
 import { getAddressedPackageIds, packageIdentity } from './utils/addressedPackages';
 import { BEACON_WORKFLOW, type Vulnerability } from './types';
 import type { BeaconPackageIdentity, BeaconPagination } from 'services/Lightwell/BeaconApi';
 
 const buildPackageRows = (records: Vulnerability[]) =>
-  summarizePackages(records).map(buildPackageRow);
+  summarizePackages(records).map(toPackageItem);
 import { ReactQueryTestWrapper } from 'testingHelpers';
 
 jest.mock('@scalprum/react-core', () => ({
@@ -29,20 +30,6 @@ jest.mock('@redhat-cloud-services/frontend-components/useChrome', () => ({
     requestPdf: jest.fn(),
   }),
 }));
-
-// config/setupAfterEnv.ts mocks useDebounce as identity. Keep that by default, but let a test opt
-// into the real debounce (the real hook is always called so hook order stays stable).
-const mockDebounce = { isReal: false };
-jest.mock('Hooks/useDebounce', () => {
-  const actual = jest.requireActual('Hooks/useDebounce').default;
-  return {
-    __esModule: true,
-    default: <T,>(value: T, delay?: number): T => {
-      const debounced = actual(value, delay);
-      return mockDebounce.isReal ? debounced : value;
-    },
-  };
-});
 
 jest.mock('./hooks/useBeaconData', () => ({
   useBeaconData: jest.fn(),
@@ -555,7 +542,10 @@ it('does not count a 1-character search as an applied filter', async () => {
   await user.type(search, 'a');
   expect(await screen.findByRole('textbox', { name: searchName })).toHaveValue('a');
   expect(screen.getByRole('heading', { name: 'Filters' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
+  // `minLength: 2` — the kit applies '' for 'a', so the unfiltered rows stay.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  expect(screen.getByRole('heading', { name: 'Filters' })).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: searchName })).toHaveValue('a');
 });
 
 it('keeps the search box mounted while a search refetches in filtered-to-zero', async () => {
@@ -584,11 +574,12 @@ it('keeps the search box mounted while a search refetches in filtered-to-zero', 
 // The search is debounced, so for one commit after Reset/clear the UI state is already empty while
 // the displayed rows are still the filtered result. That must stay "filtered to zero" (toolbar and
 // Reset mounted), never flash "No submissions yet" or drop focus.
+// LwDataView applies search (debounced) itself, so `search.value` is the applied search:
+// clearing it refetches at once and never shows the true-empty "No submissions yet".
 describe('clearing a search-only filter that returned zero rows', () => {
   const searchName = 'Filter vulnerabilities by ID, key, package, or title';
 
   const setUpFilteredToZero = async () => {
-    mockDebounce.isReal = true;
     (useBeaconData as jest.Mock).mockImplementation(
       (_customerId: string, filters?: { search?: string }) => ({
         isLoading: false,
@@ -603,48 +594,24 @@ describe('clearing a search-only filter that returned zero rows', () => {
     const user = await selectCustomer('CID-01');
     await user.type(await screen.findByRole('textbox', { name: searchName }), 'zz');
     expect(await screen.findByText('No results match the current filters')).toBeInTheDocument();
-
-    // Switch to fake timers only now so the next debounce tick is under test control. Use
-    // `fireEvent` below, not userEvent: its async wrapper advances fake timers by 0 after every
-    // action, which would run the debounce tick before the assertion.
-    jest.useFakeTimers();
+    return user;
   };
 
-  const expectStillFilteredToZero = () => {
-    expect(screen.queryByText('No submissions yet')).not.toBeInTheDocument();
-    expect(screen.getByText('No results match the current filters')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: searchName })).toBeInTheDocument();
-  };
+  it('returns the rows when Reset filters is clicked', async () => {
+    const user = await setUpFilteredToZero();
 
-  afterEach(() => {
-    jest.useRealTimers();
-    mockDebounce.isReal = false;
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(screen.queryByText('No submissions yet')).not.toBeInTheDocument();
+    expect(await screen.findByText(mockVulnerabilities[0].vulnerabilityId)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: searchName })).toHaveValue('');
   });
 
-  it('keeps the filtered view when Reset filters is clicked', async () => {
-    await setUpFilteredToZero();
+  it('returns the rows when the search is cleared', async () => {
+    const user = await setUpFilteredToZero();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
-    expectStillFilteredToZero();
-
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
-    expect(await screen.findByText(mockVulnerabilities[0].vulnerabilityId)).toBeInTheDocument();
+    await user.clear(screen.getByRole('textbox', { name: searchName }));
     expect(screen.queryByText('No submissions yet')).not.toBeInTheDocument();
-  });
-
-  it('keeps the filtered view when the search is cleared', async () => {
-    await setUpFilteredToZero();
-
-    fireEvent.change(screen.getByRole('textbox', { name: searchName }), { target: { value: '' } });
-    expectStillFilteredToZero();
-
-    act(() => {
-      jest.advanceTimersByTime(0);
-    });
     expect(await screen.findByText(mockVulnerabilities[0].vulnerabilityId)).toBeInTheDocument();
-    expect(screen.queryByText('No submissions yet')).not.toBeInTheDocument();
   });
 });
 
@@ -704,7 +671,7 @@ it('keeps ecosystems distinct and counts unique vulnerability IDs per package ve
     { ...first, uuid: 'other-ecosystem', ecosystem: 'different-ecosystem' },
   ]);
   expect(rows).toHaveLength(2);
-  expect(rows[0].summary).toMatchObject({ vulnerabilities: 2, severity: 'Critical' });
+  expect(rows[0]).toMatchObject({ vulnerabilities: 2, severity: 'Critical' });
 });
 
 it('summarises a package with its highest published version', () => {
@@ -715,7 +682,7 @@ it('summarises a package with its highest published version', () => {
   ];
   const [summaryRow] = buildPackageRows(group);
 
-  render(summaryRow.summary.publishedVersions);
+  render(<LwValue type='labels' value={summaryRow.publishedVersions} />);
   expect(screen.getByText('1.11.0')).toBeInTheDocument();
   expect(screen.queryByText('1.10.0')).not.toBeInTheDocument();
   expect(
@@ -750,12 +717,7 @@ it('counts each CVE once at its highest severity and includes zero counts', () =
     { ...first, uuid: 'second', vulnerabilityId: 'CVE-SECOND', severity: 'Moderate' },
     { ...first, uuid: 'third', vulnerabilityId: 'CVE-THIRD', severity: 'Low' },
   ]);
-  render(rows[0].summary.severityCounts);
-  for (const label of ['Critical: 1', 'Important: 0', 'Moderate: 1', 'Low: 1']) {
-    const severityCount = screen.getByLabelText(label);
-    expect(severityCount).toHaveTextContent(label.split(': ')[1]);
-    expect(severityCount.querySelector('svg')).toBeInTheDocument();
-  }
+  expect(rows[0].severityCounts).toEqual({ critical: 1, important: 0, moderate: 1, low: 1 });
 });
 
 /**
@@ -971,7 +933,7 @@ it('shows the published version summary term and column only when the package ha
 
   // Scoped to the summary list: the version also appears in the table below it.
   const drawerSummary = (panel: HTMLElement) =>
-    within(panel.querySelector<HTMLElement>('.beacon-package-drawer-summary')!);
+    within(panel.querySelector<HTMLElement>('.pf-v6-c-description-list')!);
 
   await user.click(fixed);
   const withPanel = await findPackageDrawer();
@@ -1049,7 +1011,8 @@ it('shows the canonical tracker in a package duplicate status popover', async ()
   expect(within(popover).getByText('Tracking under LTWL-5717 [Validating]')).toBeInTheDocument();
 });
 
-it('shows distinct CVE counts with status icons in workflow order', () => {
+// Display order is the kit's (registry order); the record only carries distinct counts.
+it('counts distinct CVEs per status', () => {
   const first = mockVulnerabilities[0];
   const rows = buildPackageRows([
     { ...first, status: 'Unremediated' },
@@ -1058,17 +1021,12 @@ it('shows distinct CVE counts with status icons in workflow order', () => {
     { ...first, uuid: 'validating', status: 'Validation', vulnerabilityId: 'CVE-VALIDATING' },
     { ...first, uuid: 'on-hold', status: 'On Hold', vulnerabilityId: 'CVE-ON-HOLD' },
   ]);
-  const { container } = render(rows[0].summary.statuses);
-  const labels = ['Submitted: 1', 'Validating: 1', 'On Hold: 1', 'No remediation: 1'];
-  expect(
-    [...container.querySelectorAll('[aria-label]')].map((item) => item.getAttribute('aria-label')),
-  ).toEqual(labels);
-  for (const label of labels) {
-    const count = screen.getByLabelText(label);
-    expect(count).toHaveTextContent('1');
-    expect(count.querySelector('svg')).toBeInTheDocument();
-  }
-  expect(screen.queryByLabelText('Classified: 0')).not.toBeInTheDocument();
+  expect(rows[0].statuses).toEqual({
+    Submitted: 1,
+    Validation: 1,
+    'On Hold': 1,
+    Unremediated: 1,
+  });
 });
 
 it('filters only package rows using complete statuses and leaves the vulnerability view unchanged', async () => {

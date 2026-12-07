@@ -3,11 +3,15 @@ import userEvent from '@testing-library/user-event';
 
 import { LwDrawer } from './drawer';
 
-// ─── Core rendering ──────────────────────────────────────────────────────────
+// JSDOM has no matchMedia → useLwBreakpoint returns 'lg' (desktop fallback), so
+// `responsive={{ inline: 'lg' }}` puts the panel inline: the in-place drawer.
+const INLINE = { inline: 'lg' } as const;
+
+// ─── Core rendering (inline) ─────────────────────────────────────────────────
 
 it('renders main content in DrawerContentBody', () => {
   render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Panel</div>}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Panel</div>}>
       <div>Main content</div>
     </LwDrawer>,
   );
@@ -17,7 +21,7 @@ it('renders main content in DrawerContentBody', () => {
 
 it('renders panel content in DrawerPanelBody', () => {
   render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Filter form</div>}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Filter form</div>}>
       <div>Table</div>
     </LwDrawer>,
   );
@@ -28,7 +32,7 @@ it('renders panel content in DrawerPanelBody', () => {
 it('renders DrawerHead with panelHead content', () => {
   render(
     <LwDrawer
-      overlay={false}
+      responsive={INLINE}
       isExpanded
       panelContent={<div>Body</div>}
       panelHead={<span>Filters</span>}
@@ -42,7 +46,7 @@ it('renders DrawerHead with panelHead content', () => {
 
 it('renders DrawerCloseButton when onPanelClose is provided', () => {
   render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Body</div>} onPanelClose={() => {}}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Body</div>} onPanelClose={() => {}}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -55,7 +59,12 @@ it('calls onPanelClose when close button is clicked', async () => {
   const handleClose = jest.fn();
 
   render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Body</div>} onPanelClose={handleClose}>
+    <LwDrawer
+      responsive={INLINE}
+      isExpanded
+      panelContent={<div>Body</div>}
+      onPanelClose={handleClose}
+    >
       <div>Main</div>
     </LwDrawer>,
   );
@@ -67,7 +76,7 @@ it('calls onPanelClose when close button is clicked', async () => {
 it('uses custom panelCloseAriaLabel', () => {
   render(
     <LwDrawer
-      overlay={false}
+      responsive={INLINE}
       isExpanded
       panelContent={<div>Body</div>}
       onPanelClose={() => {}}
@@ -82,7 +91,7 @@ it('uses custom panelCloseAriaLabel', () => {
 
 it('does not render DrawerHead when neither panelHead nor onPanelClose is set', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Body</div>}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Body</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -90,11 +99,42 @@ it('does not render DrawerHead when neither panelHead nor onPanelClose is set', 
   expect(container.querySelector('.pf-v6-c-drawer__head')).not.toBeInTheDocument();
 });
 
+it('renders panelDetails as a description list in its own body section, before panelContent', () => {
+  const { container } = render(
+    <LwDrawer
+      responsive={INLINE}
+      isExpanded
+      panelDetails={[{ term: 'Your version', description: '1.2.3' }]}
+      panelContent={<div>Table</div>}
+    >
+      <div>Main</div>
+    </LwDrawer>,
+  );
+
+  const bodies = container.querySelectorAll('.pf-v6-c-drawer__panel .pf-v6-c-drawer__body');
+  expect(bodies[0].querySelector('.pf-v6-c-description-list')).toHaveTextContent(
+    'Your version1.2.3',
+  );
+  expect(bodies[1]).toHaveTextContent('Table');
+});
+
+it('renders no body section for an absent panelContent', () => {
+  const { container } = render(
+    <LwDrawer responsive={INLINE} isExpanded panelDetails={[{ term: 'Term', description: 'x' }]}>
+      <div>Main</div>
+    </LwDrawer>,
+  );
+
+  expect(container.querySelectorAll('.pf-v6-c-drawer__panel .pf-v6-c-drawer__body')).toHaveLength(
+    1,
+  );
+});
+
 // ─── Class & passthrough ─────────────────────────────────────────────────────
 
 it('renders lw-c-drawer class on the Drawer root', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Body</div>}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Body</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -104,7 +144,12 @@ it('renders lw-c-drawer class on the Drawer root', () => {
 
 it('merges call-site className', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Body</div>} className='custom-drawer'>
+    <LwDrawer
+      responsive={INLINE}
+      isExpanded
+      panelContent={<div>Body</div>}
+      className='custom-drawer'
+    >
       <div>Main</div>
     </LwDrawer>,
   );
@@ -113,9 +158,9 @@ it('merges call-site className', () => {
   expect(drawer).toHaveClass('custom-drawer');
 });
 
-it('forwards PF Drawer props (isInline, position)', () => {
+it('sits inline at responsive.inline and forwards PF Drawer props (position)', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded isInline position='start' panelContent={<div>Panel</div>}>
+    <LwDrawer responsive={INLINE} isExpanded position='start' panelContent={<div>Panel</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -127,7 +172,7 @@ it('forwards PF Drawer props (isInline, position)', () => {
 
 it('renders collapsed when isExpanded is false', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded={false} panelContent={<div>Panel</div>}>
+    <LwDrawer responsive={INLINE} isExpanded={false} panelContent={<div>Panel</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -138,7 +183,7 @@ it('renders collapsed when isExpanded is false', () => {
 
 it('renders expanded when isExpanded is true', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Panel</div>}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Panel</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -151,7 +196,7 @@ it('renders expanded when isExpanded is true', () => {
 
 it('applies isPill config default (pf-m-pill class)', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Body</div>}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Body</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -162,7 +207,7 @@ it('applies isPill config default (pf-m-pill class)', () => {
 
 it('applies isResizable default on DrawerPanelContent', () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded panelContent={<div>Body</div>}>
+    <LwDrawer responsive={INLINE} isExpanded panelContent={<div>Body</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
@@ -173,7 +218,7 @@ it('applies isResizable default on DrawerPanelContent', () => {
 it('allows call-site panelProps to disable isResizable', () => {
   const { container } = render(
     <LwDrawer
-      overlay={false}
+      responsive={INLINE}
       isExpanded
       panelContent={<div>Body</div>}
       panelProps={{ isResizable: false }}
@@ -185,73 +230,59 @@ it('allows call-site panelProps to disable isResizable', () => {
   expect(container.querySelector('.pf-v6-c-drawer__splitter')).not.toBeInTheDocument();
 });
 
-// ─── Responsive behavior ─────────────────────────────────────────────────────
-// JSDOM has no matchMedia → useLwBreakpoint returns 'lg' (desktop fallback).
-// Default inline breakpoint is '2xl', so at lg the drawer is overlay, not inline.
+// ─── Overlay scope ───────────────────────────────────────────────────────────
+// Below `responsive.inline` a panel overlays. Unset scope: PF's in-place drawer over
+// its own children. `panelScope='page'`: the page overlay.
 
-it('responsive: overlay (not inline) at lg viewport with default config', () => {
+it('overlays its own children in place when panelScope is unset', async () => {
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded responsive={{}} panelContent={<div>Panel</div>}>
+    <LwDrawer isExpanded responsive={{}} panelContent={<div>Panel</div>} onPanelClose={() => {}}>
       <div>Main</div>
     </LwDrawer>,
   );
 
   const drawer = container.querySelector('.pf-v6-c-drawer');
+  expect(drawer).not.toBeNull();
+  expect(drawer).not.toHaveClass('pf-m-viewport');
   expect(drawer).not.toHaveClass('pf-m-inline');
   expect(drawer).toHaveClass('pf-m-expanded');
+  expect(container).toContainElement(screen.getByText('Panel'));
+  expect(container).toContainElement(screen.getByText('Main'));
+  expect(document.querySelector('.pf-v6-c-backdrop')).toBeNull();
+  expect(screen.getByText('Main').closest('[inert]')).toBeNull();
 });
 
-it('responsive: inline when inline breakpoint is explicitly set to lg', () => {
+it('sits inline at responsive.inline when panelScope is unset', () => {
   const { container } = render(
-    <LwDrawer
-      overlay={false}
-      isExpanded
-      responsive={{ inline: 'lg' }}
-      panelContent={<div>Panel</div>}
-    >
+    <LwDrawer isExpanded responsive={INLINE} panelContent={<div>Panel</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
 
-  const drawer = container.querySelector('.pf-v6-c-drawer');
-  expect(drawer).toHaveClass('pf-m-inline');
-  expect(drawer).toHaveClass('pf-m-expanded');
+  expect(container.querySelector('.pf-v6-c-drawer')).toHaveClass('pf-m-inline');
 });
 
-it('responsive: overrides call-site isInline when responsive is active', () => {
+const expectOverlay = async (container: HTMLElement) => {
+  const panel = await screen.findByText('Panel');
+  expect(container.contains(panel)).toBe(false);
+  expect(panel.closest('.pf-v6-c-drawer')).toHaveClass('pf-m-viewport');
+  expect(container.querySelector('.pf-v6-c-drawer')).toBeNull();
+};
+
+it('overlays below responsive.inline (default 2xl, at an lg viewport)', async () => {
   const { container } = render(
-    <LwDrawer
-      overlay={false}
-      isExpanded
-      isInline={true}
-      responsive={{}}
-      panelContent={<div>Panel</div>}
-    >
+    <LwDrawer panelScope='page' isExpanded responsive={{}} panelContent={<div>Panel</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
 
-  const drawer = container.querySelector('.pf-v6-c-drawer');
-  // Call-site says isInline=true, but responsive overrides to false at lg < 2xl
-  expect(drawer).not.toHaveClass('pf-m-inline');
+  await expectOverlay(container);
 });
 
-it('responsive: respects isExpanded=false at lg viewport', () => {
-  const { container } = render(
-    <LwDrawer overlay={false} isExpanded={false} responsive={{}} panelContent={<div>Panel</div>}>
-      <div>Main</div>
-    </LwDrawer>,
-  );
-
-  const drawer = container.querySelector('.pf-v6-c-drawer');
-  expect(drawer).not.toHaveClass('pf-m-expanded');
-  expect(drawer).not.toHaveClass('pf-m-inline');
-});
-
-it('responsive: custom inline breakpoint above lg forces non-inline at lg viewport', () => {
+it('overlays below a custom inline breakpoint', async () => {
   const { container } = render(
     <LwDrawer
-      overlay={false}
+      panelScope='page'
       isExpanded
       responsive={{ inline: 'xl' }}
       panelContent={<div>Panel</div>}
@@ -260,13 +291,12 @@ it('responsive: custom inline breakpoint above lg forces non-inline at lg viewpo
     </LwDrawer>,
   );
 
-  const drawer = container.querySelector('.pf-v6-c-drawer');
-  expect(drawer).not.toHaveClass('pf-m-inline');
-  expect(drawer).toHaveClass('pf-m-expanded');
+  await expectOverlay(container);
 });
 
-it('responsive: panel stays reachable (overlay, not forced closed) below every breakpoint', () => {
-  // No breakpoint matches — simulates a viewport narrower than `sm` (36rem).
+it('stays reachable as an overlay below every breakpoint', async () => {
+  // No breakpoint matches — a viewport narrower than `sm` (36rem).
+  const matchMedia = window.matchMedia;
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: jest.fn(() => ({
@@ -277,24 +307,47 @@ it('responsive: panel stays reachable (overlay, not forced closed) below every b
   });
 
   const { container } = render(
-    <LwDrawer overlay={false} isExpanded responsive={{}} panelContent={<div>Panel</div>}>
+    <LwDrawer panelScope='page' isExpanded responsive={{}} panelContent={<div>Panel</div>}>
       <div>Main</div>
     </LwDrawer>,
   );
 
-  const drawer = container.querySelector('.pf-v6-c-drawer');
-  // Overlay (not inline) — but still expanded. There is no breakpoint that
-  // forces the panel closed; `isExpanded` from the call site always wins.
-  expect(drawer).toHaveClass('pf-m-expanded');
-  expect(drawer).not.toHaveClass('pf-m-inline');
+  // There is no breakpoint that forces the panel closed; `isExpanded` always wins.
+  await expectOverlay(container);
+  Object.defineProperty(window, 'matchMedia', { writable: true, value: matchMedia });
 });
 
-// ─── Overlay (default) ───────────────────────────────────────────────────────
+it('sizes the panel by panelRole, not by mode', async () => {
+  const { container } = render(
+    <LwDrawer responsive={INLINE} panelRole='filter' isExpanded panelContent={<div>Panel</div>}>
+      <div>Main</div>
+    </LwDrawer>,
+  );
+  const inline = container.querySelector<HTMLElement>('.pf-v6-c-drawer__panel');
+  expect(inline?.getAttribute('style')).toContain('260px');
 
-describe('overlay (default)', () => {
+  render(
+    <LwDrawer
+      panelScope='page'
+      panelRole='filter'
+      isExpanded
+      panelContent={<div>Overlay panel</div>}
+    >
+      <div>Main</div>
+    </LwDrawer>,
+  );
+  const overlay = (await screen.findByText('Overlay panel')).closest<HTMLElement>(
+    '.pf-v6-c-drawer__panel',
+  );
+  expect(overlay?.getAttribute('style')).toContain('260px');
+});
+
+// ─── Overlay ─────────────────────────────────────────────────────────────────
+
+describe('page overlay (panelScope="page")', () => {
   it('renders children in place, without a drawer around them', () => {
     const { container } = render(
-      <LwDrawer isExpanded={false} panelContent={<div>Panel</div>}>
+      <LwDrawer panelScope='page' isExpanded={false} panelContent={<div>Panel</div>}>
         <div>Main content</div>
       </LwDrawer>,
     );
@@ -306,7 +359,12 @@ describe('overlay (default)', () => {
 
   it('portals the open panel to document.body on a backdrop', async () => {
     const { container } = render(
-      <LwDrawer isExpanded panelContent={<div>Panel</div>} onPanelClose={() => {}}>
+      <LwDrawer
+        panelScope='page'
+        isExpanded
+        panelContent={<div>Panel</div>}
+        onPanelClose={() => {}}
+      >
         <div>Main content</div>
       </LwDrawer>,
     );
@@ -324,7 +382,12 @@ describe('overlay (default)', () => {
     const user = userEvent.setup();
     const handleClose = jest.fn();
     render(
-      <LwDrawer isExpanded panelContent={<div>Panel</div>} onPanelClose={handleClose}>
+      <LwDrawer
+        panelScope='page'
+        isExpanded
+        panelContent={<div>Panel</div>}
+        onPanelClose={handleClose}
+      >
         <div>Main content</div>
       </LwDrawer>,
     );
@@ -340,6 +403,7 @@ describe('overlay (default)', () => {
   it('renders panelDescription between the head and the body', async () => {
     render(
       <LwDrawer
+        panelScope='page'
         isExpanded
         panelHead={<h2>Head</h2>}
         panelDescription='Summary'
@@ -358,7 +422,12 @@ describe('overlay (default)', () => {
 
   it('applies the standard overlay panel (glass, resizable) and renders panelFooter last', async () => {
     render(
-      <LwDrawer isExpanded panelContent={<div>Panel</div>} panelFooter={<button>Save</button>}>
+      <LwDrawer
+        panelScope='page'
+        isExpanded
+        panelContent={<div>Panel</div>}
+        panelFooter={<button>Save</button>}
+      >
         <div>Main</div>
       </LwDrawer>,
     );
@@ -373,7 +442,12 @@ describe('overlay (default)', () => {
 
   it('renders a circle close button', async () => {
     render(
-      <LwDrawer isExpanded panelContent={<div>Panel</div>} onPanelClose={() => {}}>
+      <LwDrawer
+        panelScope='page'
+        isExpanded
+        panelContent={<div>Panel</div>}
+        onPanelClose={() => {}}
+      >
         <div>Main</div>
       </LwDrawer>,
     );
@@ -387,7 +461,12 @@ describe('overlay (default)', () => {
     const user = userEvent.setup();
     const handleClose = jest.fn();
     render(
-      <LwDrawer isExpanded panelContent={<div>Panel</div>} onPanelClose={handleClose}>
+      <LwDrawer
+        panelScope='page'
+        isExpanded
+        panelContent={<div>Panel</div>}
+        onPanelClose={handleClose}
+      >
         <div>Main content</div>
       </LwDrawer>,
     );
@@ -398,14 +477,14 @@ describe('overlay (default)', () => {
 
   it('keeps the last panel content while closing', async () => {
     const { rerender } = render(
-      <LwDrawer isExpanded panelContent={<div>Package A</div>}>
+      <LwDrawer panelScope='page' isExpanded panelContent={<div>Package A</div>}>
         <div>Main</div>
       </LwDrawer>,
     );
     await screen.findByText('Package A');
 
     rerender(
-      <LwDrawer isExpanded={false} panelContent={null}>
+      <LwDrawer panelScope='page' isExpanded={false} panelContent={null}>
         <div>Main</div>
       </LwDrawer>,
     );
@@ -415,7 +494,12 @@ describe('overlay (default)', () => {
 
   it('is a dialog labelled by the head, which is the initial focus target', async () => {
     render(
-      <LwDrawer isExpanded panelHead={<h2>Package A</h2>} panelContent={<div>Panel</div>}>
+      <LwDrawer
+        panelScope='page'
+        isExpanded
+        panelHead={<h2>Package A</h2>}
+        panelContent={<div>Panel</div>}
+      >
         <div>Main</div>
       </LwDrawer>,
     );
@@ -430,7 +514,12 @@ describe('overlay (default)', () => {
 
   it('labels the dialog with panelLabel when there is no head', async () => {
     render(
-      <LwDrawer isExpanded panelLabel='Package details' panelContent={<div>Panel</div>}>
+      <LwDrawer
+        panelScope='page'
+        isExpanded
+        panelLabel='Package details'
+        panelContent={<div>Panel</div>}
+      >
         <div>Main</div>
       </LwDrawer>,
     );
@@ -441,6 +530,7 @@ describe('overlay (default)', () => {
   it('lets panelProps.focusTrap override the defaults', async () => {
     render(
       <LwDrawer
+        panelScope='page'
         isExpanded
         panelContent={<div>Panel</div>}
         panelProps={{ focusTrap: { enabled: false } }}
@@ -459,7 +549,7 @@ describe('overlay (default)', () => {
     alreadyInert.inert = true;
 
     const { container, rerender } = render(
-      <LwDrawer isExpanded panelContent={<div>Panel</div>}>
+      <LwDrawer panelScope='page' isExpanded panelContent={<div>Panel</div>}>
         <div>Main</div>
       </LwDrawer>,
     );
@@ -471,7 +561,7 @@ describe('overlay (default)', () => {
     expect(portalNode.inert).toBeFalsy();
 
     rerender(
-      <LwDrawer isExpanded={false} panelContent={<div>Panel</div>}>
+      <LwDrawer panelScope='page' isExpanded={false} panelContent={<div>Panel</div>}>
         <div>Main</div>
       </LwDrawer>,
     );
@@ -485,7 +575,7 @@ describe('overlay (default)', () => {
 
   it('returns focus to the trigger once the panel is gone', async () => {
     const Harness = ({ isExpanded }: { isExpanded: boolean }) => (
-      <LwDrawer isExpanded={isExpanded} panelContent={<div>Panel</div>}>
+      <LwDrawer panelScope='page' isExpanded={isExpanded} panelContent={<div>Panel</div>}>
         <button>Open</button>
       </LwDrawer>
     );

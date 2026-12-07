@@ -49,14 +49,12 @@ export type {
   LwMetricsStackChartProps,
   LwMetricsStackSeries,
   LwMetricsStackBarDatum,
-  LwMetricsStackA11yTable,
-  LwMetricsStackLegendItem,
 } from './metrics/stack/metrics-stack-chart';
 
 export { LwStatItem } from './metrics/stat-item/stat-item';
 export type { LwStatItemProps, LwStatItemVariant } from './metrics/stat-item/stat-item';
 
-export { LwDataView, LwDataViewToolbar } from './data-view';
+export { LwDataView, LwDataViewToolbar, LwValue } from './data-view';
 export type {
   LwDataViewProps,
   LwDataViewTh,
@@ -64,6 +62,12 @@ export type {
   LwDataViewTr,
   LwDataViewEmptyStateConfig,
   LwDataViewManageColumn,
+  LwDataViewItem,
+  LwDataViewCellType,
+  LwValueProps,
+  LwDataViewFilters,
+  LwDataViewFilterGroup,
+  LwDataViewFilterValues,
   ColumnManagementModalColumn,
   LwDataViewToolbarProps,
   LwDataViewSearchProps,

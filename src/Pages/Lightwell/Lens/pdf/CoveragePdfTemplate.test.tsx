@@ -10,8 +10,26 @@ jest.mock('@patternfly/react-charts/victory', () => ({
   ChartBar: () => null,
   ChartStack: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   ChartTooltip: () => null,
-  ChartDonut: ({ title, subTitle }: { title?: string; subTitle?: string }) => (
-    <div>
+  ChartContainer: () => null,
+  ChartDonut: ({
+    title,
+    subTitle,
+    colorScale,
+    allowTooltip,
+    labels,
+  }: {
+    title?: string;
+    subTitle?: string;
+    colorScale?: string[];
+    allowTooltip?: boolean;
+    labels?: () => string;
+  }) => (
+    <div
+      className='pdf-donut'
+      data-colors={colorScale?.join(' ')}
+      data-tooltips={String(allowTooltip)}
+      data-label={labels?.()}
+    >
       <span>{title}</span>
       <span>{subTitle}</span>
     </div>
@@ -42,6 +60,13 @@ describe('CoveragePdfTemplate', () => {
     expect(screen.getByText('Manifest: sbom.json · Generated: 25 Aug 2026')).toBeInTheDocument();
     expect(screen.getByText('75%')).toBeInTheDocument();
     expect(screen.getByText('packages matched')).toBeInTheDocument();
+    // The PDF renderer loads no kit CSS: slices must use PF tokens, not `--lw-color--*`,
+    // and print no slice text.
+    const donut = document.querySelector<HTMLElement>('.pdf-donut')!;
+    expect(donut.dataset.colors).toContain('--pf-t--global--border--color--nonstatus--green');
+    expect(donut.dataset.colors).not.toContain('--lw-color');
+    expect(donut.dataset.tooltips).toBe('false');
+    expect(donut.dataset.label).toBe('');
     expect(screen.getByText('Summary')).toBeInTheDocument();
     const summary = document.querySelector('.coverage-pdf-summary');
     const metricRow = document.querySelector('.coverage-pdf-metric-row');

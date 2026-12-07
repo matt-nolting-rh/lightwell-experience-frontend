@@ -1,15 +1,14 @@
 import {
   Card,
   CardBody,
-  Content,
   Flex,
   FlexItem,
   HelperText,
   HelperTextItem,
   MultipleFileUpload,
   MultipleFileUploadMain,
-  Title,
 } from '@patternfly/react-core';
+import { LwContent, LwTitle } from 'kit/components/primitives';
 import { UploadIcon } from '@patternfly/react-icons';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import ManifestFormatPopover from './ManifestFormatPopover';
@@ -56,9 +55,9 @@ const ManifestUploadCard = ({
             <FlexItem>
               <Flex gap={{ default: 'gapNone' }} alignItems={{ default: 'alignItemsCenter' }}>
                 <FlexItem>
-                  <Title headingLevel='h3' size='md'>
+                  <LwTitle headingLevel='h3' size='md'>
                     Upload SBOM or package manifest
-                  </Title>
+                  </LwTitle>
                 </FlexItem>
                 <FlexItem>
                   <ManifestFormatPopover />
@@ -73,12 +72,12 @@ const ManifestUploadCard = ({
                   titleTextSeparator='or'
                   browseButtonText='Select file'
                   infoText={
-                    <Content>
+                    <LwContent>
                       Supported formats: CSV, CycloneDX, SPDX, POM, requirements.txt
                       <br />
                       File size limit: Up to 10MB for POM files. Up to 15MB for all other supported
                       formats.
-                    </Content>
+                    </LwContent>
                   }
                 />
               </MultipleFileUpload>

@@ -56,6 +56,16 @@
 }
 
 /*
+ * The table scrolls here and never widens the page. `overflow` alone does not stop a
+ * wide table's min-content from reaching the console's page grid, which then grows
+ * past the viewport. Size containment takes the wrapper out of that sum; it fills
+ * its parent and scrolls what does not fit.
+ */
+.lw-c-data-view .pf-v6-c-scroll-outer-wrapper {
+  contain: inline-size;
+}
+
+/*
  * The table never narrows below its scroll wrapper. Scoped to the wrapper's
  * direct child so a table nested in an expanded row (which has its own wrapper)
  * is sized by that wrapper, not the outer one.
@@ -86,4 +96,78 @@
  */
 .lw-c-data-view-card {
   overflow: initial;
+}
+
+/* Status counts cell: status glyph (`LwIcon tooltip`) + count, per status. */
+.lw-c-data-view__status-counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.lw-c-data-view__status-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--xs);
+}
+
+/* Record cells (D31) ------------------------------------------------------- */
+
+/* Value + secondary line (`detail`). */
+.lw-c-data-view__cell-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* `longText` and `detail` share one ceiling so a long value can't widen its
+ * column (the table is max-content when sticky). Two lines, then ellipsis; the
+ * tooltip carries the full text. */
+.lw-c-data-view__long-text,
+.lw-c-data-view__detail {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 360px;
+  min-width: 0;
+}
+
+.lw-c-data-view__detail {
+  font-size: var(--pf-t--global--font--size--body--sm);
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+/* Every status glyph sits in the same box, with or without a reason, so the
+ * glyphs line up down the column. */
+.lw-c-data-view__status-icon,
+.lw-c-data-view__status-reason {
+  display: inline-flex;
+  padding-inline: var(--pf-t--global--spacer--xs);
+}
+
+/* A glyph that opens a reason reads as a link. The rule is drawn on this span:
+ * the button is a flex box around an icon (no text to underline), and a border
+ * on it would follow PF's pill radius. 1.5px sits between PF's 1px and 2px
+ * border tokens and matches the browser's text underlines. */
+.lw-c-data-view__status-reason {
+  padding-block-end: var(--pf-t--global--spacer--xs);
+  border-block-end: 1.5px dashed var(--pf-t--global--text--color--link--default);
+
+  &:hover {
+    border-block-end-style: solid;
+  }
+}
+
+.lw-c-data-view__title {
+  margin-block-end: var(--pf-t--global--spacer--md);
+}
+
+/* A text value with its status label beside it (`status` column field). */
+.lw-c-data-view__cell-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  white-space: nowrap;
 }

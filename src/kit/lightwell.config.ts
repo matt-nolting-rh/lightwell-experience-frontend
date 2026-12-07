@@ -28,34 +28,12 @@ export const lightwellConfig = {
   /** PF Page plain modifier — required for Lightwell chrome overrides + PF plain tokens. */
   pagePlainClass: 'pf-m-plain',
   /**
-   * Shared chromatic scales. Paint in `lightwell.config.css`.
+   * Shared chromatic scales. Paint in `lightwell.config.css`. Status paint (match,
+   * partial level, pipeline, severity) lives in the status registry, `components.config.ts`.
    *
-   * - `matchStatus` — Lens donut / MatchSummaryStats (exact / partial / none)
-   * - `stepIcon` — metrics stepper icon fills (includes matchStatus keys + stubs).
-   *   Call sites (e.g. Beacon) map domain → a key; the stepper stays generic.
    * - `matchStatusFallback` — unknown-ecosystem bar segments
    */
   colors: {
-    matchStatus: {
-      exact: 'var(--lw-color--match-status--exact)',
-      partial: 'var(--lw-color--match-status--partial)',
-      none: 'var(--lw-color--match-status--none)',
-    },
-    /**
-     * Step icon background palette for `LwMetricsStepper` `steps[].color`.
-     * Match-status keys share Lens tokens; blue/orange/red/purple/teal are stubs for
-     * distinct per-step fills (Beacon pipeline / severity overrides).
-     */
-    stepIcon: {
-      exact: 'var(--lw-color--match-status--exact)',
-      partial: 'var(--lw-color--match-status--partial)',
-      none: 'var(--lw-color--match-status--none)',
-      blue: 'var(--lw-color--step-icon--blue)',
-      orange: 'var(--lw-color--step-icon--orange)',
-      red: 'var(--lw-color--step-icon--red)',
-      purple: 'var(--lw-color--step-icon--purple)',
-      teal: 'var(--lw-color--step-icon--teal)',
-    },
     /** Purple fallbacks when an ecosystem has no brand token (Lens bar chart). */
     matchStatusFallback: {
       exact: 'var(--lw-color--match-status-fallback--exact)',
@@ -64,21 +42,15 @@ export const lightwellConfig = {
   },
   /**
    * Vulnerability severity scale, ordered most to least severe (matches the
-   * backend's `CveCount` bucket keys). Beacon derives its `Severity` type and
-   * filter-panel order from this constant. Lens's own `CveSeverity` type is
-   * defined independently from the backend `CveCount` shape (see
-   * `Lens/utils/cveSeverity.tsx`) — not derived from this scale — since its
-   * value set and ordering are a separate, chart-specific concern.
+   * backend's `CveCount` bucket keys). Beacon's `Severity` type / filter order and
+   * Lens's `CVE_SEVERITIES` order derive from it. Each severity's look is its
+   * `status` entry in `components.config.ts`.
    */
   vulnerabilitySeverity: {
     /** Ordered most to least severe. Matches backend CveCount bucket keys. */
     scale: ['Critical', 'Important', 'Moderate', 'Low'] as const,
   },
 } as const;
-
-export type LwMatchStatusColorKey = keyof typeof lightwellConfig.colors.matchStatus;
-/** Keys accepted by `LwMetricsStepper` `steps[].color`. */
-export type LwStepIconColorKey = keyof typeof lightwellConfig.colors.stepIcon;
 
 /**
  * Vulnerability severity — `'Critical' | 'Important' | 'Moderate' | 'Low'`.

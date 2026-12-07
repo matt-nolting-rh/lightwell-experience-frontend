@@ -17,10 +17,6 @@ jest.mock('services/Lightwell/BeaconApi', () => {
   };
 });
 
-jest.mock('../components/ExportMenu', () => ({
-  fetchAllFilteredVulnerabilities: jest.fn(),
-}));
-
 jest.mock('Hooks/useErrorNotification', () => ({
   __esModule: true,
   default: () => jest.fn(),
@@ -37,7 +33,6 @@ jest.mock('../pdf/beaconPdf', () => ({
 
 import { useChrome } from '@redhat-cloud-services/frontend-components/useChrome';
 import useNotification from 'Hooks/useNotification';
-import { fetchAllFilteredVulnerabilities } from '../components/ExportMenu';
 
 const requestPdf = jest.fn().mockResolvedValue(undefined);
 const notify = jest.fn();
@@ -56,8 +51,7 @@ beforeEach(() => {
   requestPdf.mockResolvedValue(undefined);
   notify.mockClear();
   (getVulnerabilities as jest.Mock).mockReset();
-  (fetchAllFilteredVulnerabilities as jest.Mock).mockReset();
-  (fetchAllFilteredVulnerabilities as jest.Mock).mockResolvedValue([]);
+  (getVulnerabilities as jest.Mock).mockResolvedValue({ vulnerabilities: [], meta: { count: 0 } });
 });
 
 it('starts with isBusy false and the three export items', () => {
@@ -81,7 +75,8 @@ it('requests a split PDF using crc-pdf-generator without fetching every row', as
   });
 
   expect(requestPdf).toHaveBeenCalledTimes(1);
-  expect(fetchAllFilteredVulnerabilities).not.toHaveBeenCalled();
+  // The count was given, so the PDF path makes no request.
+  expect(getVulnerabilities).not.toHaveBeenCalled();
   const call = requestPdf.mock.calls[0][0];
   expect(call.filename).toBe('lightwell-beacon-CID-01.pdf');
   expect(call.payload).toEqual(

@@ -380,6 +380,51 @@ be imported.
 
 ---
 
+## Align to the model, not to the code
+
+**Existing code is evidence of intent, not a spec.** It tells you what the screen
+shows, the domain copy, and the data. Its structure (files, components, maps,
+helpers) carries no weight. That's true whether a person or an agent wrote it.
+
+| Aligning to the anti-pattern (refused) | Aligning to the model |
+| -------------------------------------- | --------------------- |
+| Keep each file; swap its JSX to `Lw*` names | Ask which kit unit renders this data; delete what it replaces |
+| Recolor a page map with kit tokens | Delete the map; the kit registry owns the look |
+| Move a helper to `utils/` or rename it | Ask whether it needs to exist (below); relocating is not aligning |
+| Pass what the old code computed (`x`, labels, tooltips, heights) | Pass the data; the kit derives the rest from config |
+| Fix one smell per pass, file by file | Inventory every file first, then subtract |
+
+Work order: **intent → kit units → missing capability → hydration.** Read the old
+code last, only to recover copy and data rules.
+
+## Page files must earn their place
+
+Rule 0 at file scale. Ask of every file under `Pages/`: *does this need to exist?*
+
+| A page-local file may hold | It may not |
+| -------------------------- | ---------- |
+| Domain logic: normalize, compute, order API data (`.ts`) | Reshape data into a kit unit's props. If every caller would write it, it's the kit's default |
+| Domain copy: descriptions, tooltips, headings (`.ts`) | Render cells, heads, or chrome. A `.tsx` outside the page entry is a smell |
+| Catalogs as plain data: columns, filter options (`.ts`) | Hold JSX in a catalog or a row builder |
+| Hooks for fetch and state | Exist with no importer |
+
+A file that fails the test is a kit gap. Add the capability to the kit unit, then
+delete the file. Typical gaps it exposes:
+
+- **Look maps** (`status → color / icon / label`) → the status registry in
+  `components.config.ts`. One status, one look: label, `LwLabel` color, icon, one
+  paint token. Charts, steppers, counts, and PDFs read the same entry. Pages pass
+  raw domain values (`'Fix in Progress'`, `'critical'`) and the kit normalizes them.
+- **Data reshapers** (`getXDonutData`, `buildSteps`, `buildRow`) → kit defaults that
+  derive names, tooltips, and states from `status` and values.
+- **Cell renderers** → `LwDataView` column types; rows are records.
+- **Page components** that arrange kit units (drawer heads and bodies, titled
+  tables) → slots on the unit (`panelTitle`, `panelLabels`, a table `title`).
+- **Repeated props** (`position='end'` everywhere) → the kit default, or already
+  PF's default.
+
+---
+
 ## Cross-cutting
 
 `ouiaId`, error boundaries, telemetry: **once in the harness** — inherited by every
@@ -413,5 +458,7 @@ lightwell.config.ts
 8. Assembly completeness — pages hydrate, they do not implement. Convergent
    reimplementation across consumers proves a gap belongs in the assembly;
    finish the assembly before re-pointing the next consumer onto it.
+9. Align to the model, not the code — existing code is evidence of intent; its
+   structure carries no weight. Every page file must earn its place.
 
 Operate from this perspective.

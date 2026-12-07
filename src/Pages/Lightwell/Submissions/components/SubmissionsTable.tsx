@@ -4,7 +4,6 @@ import {
   AlertVariant,
   Button,
   ButtonVariant,
-  Content,
   Flex,
   FlexItem,
   Label,
@@ -13,6 +12,7 @@ import {
   Stack,
   StackItem,
 } from '@patternfly/react-core';
+import { LwContent } from 'kit/components/primitives';
 import { SkeletonTable, WarningModal } from '@patternfly/react-component-groups';
 import { Table, TableVariant, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { DownloadIcon, TrashIcon } from '@patternfly/react-icons';
@@ -116,7 +116,7 @@ const DateAuthorCell = ({
       <StackItem>{formatDateDDMMMYYYY(date)}</StackItem>
       {showAuthor ? (
         <StackItem>
-          <Content component='small'>by {author}</Content>
+          <LwContent component='small'>by {author}</LwContent>
         </StackItem>
       ) : null}
     </Stack>
@@ -283,7 +283,7 @@ const SubmissionsTable = () => {
     <SubmissionDrawer>
       <Stack hasGutter data-ouia-component-id='beacon-submissions' style={{ width: '100%' }}>
         <StackItem>
-          <Content component='h3'>Submissions</Content>
+          <LwContent component='h3'>Submissions</LwContent>
         </StackItem>
 
         <Hide hide={!isError}>
@@ -353,11 +353,11 @@ const SubmissionsTable = () => {
         </Hide>
 
         <Hide hide={!isEmpty}>
-          <Content component='small' data-ouia-component-id='beacon-submissions-empty'>
+          <LwContent component='small' data-ouia-component-id='beacon-submissions-empty'>
             {hasWrite
               ? 'No submissions yet. Submit a vulnerability findings JSON payload to see it listed here.'
               : "No submissions yet. Submissions from customers will appear here once they're received."}
-          </Content>
+          </LwContent>
         </Hide>
       </Stack>
 

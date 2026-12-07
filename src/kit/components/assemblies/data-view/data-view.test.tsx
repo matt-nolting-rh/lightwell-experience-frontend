@@ -6,6 +6,11 @@ import { Tbody, Td, Tr } from '@patternfly/react-table';
 import { LwDataView } from './data-view';
 import { LwDataViewToolbar } from './data-view-toolbar/data-view-toolbar';
 
+// JSDOM has no matchMedia → useLwBreakpoint returns 'lg'. Below the default inline
+// breakpoint ('2xl') the panel is the standard drawer overlay; `INLINE` puts it inline
+// beside the table, for tests of the in-place structure.
+const INLINE = { inline: 'lg' } as const;
+
 const columns = [{ cell: 'Name' }, { cell: 'Status' }];
 const rows = [
   [{ cell: 'Row one' }, { cell: 'OK' }],
@@ -163,6 +168,7 @@ it('keeps the default empty state inside the drawer, not beside the whole drawer
       rows={[]}
       activeState={DataViewState.empty}
       emptyState={{ hasActiveFilters: true, onClearFilters: jest.fn() }}
+      responsive={INLINE}
       panel={<div>Panel body</div>}
     />,
   );
@@ -332,13 +338,12 @@ it('wraps content in LwDrawer when panel is provided', () => {
       columns={columns}
       rows={rows}
       panel={<div data-ouia-component-id='panel-content'>Panel</div>}
+      responsive={INLINE}
       isPanelExpanded
     />,
   );
 
-  expect(container.querySelector('.pf-v6-c-drawer')).toBeInTheDocument();
-  // Responsive is the default when panel is provided — drawer is overlay at lg (not inline).
-  expect(container.querySelector('.pf-m-inline')).not.toBeInTheDocument();
+  expect(container.querySelector('.pf-v6-c-drawer')).toHaveClass('pf-m-inline');
   expect(screen.getByTestId('panel-content')).toBeInTheDocument();
   expect(screen.getByRole('grid', { name: 'With drawer' })).toBeInTheDocument();
 });
@@ -349,6 +354,7 @@ it('renders panel as collapsed when isPanelExpanded is false', () => {
       aria-label='Collapsed drawer'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<div>Panel</div>}
       isPanelExpanded={false}
     />,
@@ -365,6 +371,7 @@ it('renders panel as expanded when isPanelExpanded is true', () => {
       aria-label='Expanded drawer'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<div>Panel</div>}
       isPanelExpanded
     />,
@@ -381,6 +388,7 @@ it('accepts any ReactNode as panel content (not just filter panel)', () => {
       aria-label='Custom panel'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<aside aria-label='Detail view'>Custom content</aside>}
       isPanelExpanded
     />,
@@ -390,19 +398,20 @@ it('accepts any ReactNode as panel content (not just filter panel)', () => {
   expect(screen.getByText('Custom content')).toBeInTheDocument();
 });
 
-it('renders panelHead in DrawerHead', () => {
+it('renders panelTitle as the drawer heading', () => {
   render(
     <LwDataView
       aria-label='Panel head'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<div>Body</div>}
-      panelHead={<span>Filters</span>}
+      panelTitle='Filters'
       isPanelExpanded
     />,
   );
 
-  expect(screen.getByText('Filters')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Filters' })).toBeInTheDocument();
 });
 
 it('renders close button when onPanelClose is provided', async () => {
@@ -414,6 +423,7 @@ it('renders close button when onPanelClose is provided', async () => {
       aria-label='Closeable panel'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<div>Body</div>}
       onPanelClose={handleClose}
       isPanelExpanded
@@ -434,6 +444,7 @@ it('drawer wraps only the table, not toolbar or footer', () => {
       aria-label='Scoped drawer'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<div>Panel</div>}
       isPanelExpanded
       footer={<div data-ouia-component-id='bottom-bar'>Bottom</div>}
@@ -528,41 +539,45 @@ it('calls onApply with new columns when the modal is saved', async () => {
 });
 
 // ─── Responsive drawer ──────────────────────────────────────────────────────
-// JSDOM has no matchMedia → useLwBreakpoint returns 'lg'.
-// Default inline breakpoint is '2xl', so at lg the drawer is overlay, not inline.
 
-it('defaults to responsive overlay mode at lg when panel is provided', () => {
+it('overlays the filter panel over its table, in place, below the inline breakpoint', async () => {
+  const user = userEvent.setup();
   const { container } = render(
     <LwDataView
-      aria-label='Responsive drawer'
+      aria-label='Overlay panel'
       columns={columns}
       rows={rows}
-      panel={<div>Panel</div>}
-      isPanelExpanded
+      panel={<div>Panel body</div>}
+      panelTitle='Filters'
+      panelToggle={{}}
     />,
   );
 
-  const drawer = container.querySelector('.pf-v6-c-drawer');
-  // Responsive is the default — overlay (not inline) at lg; inline kicks in at 2xl+.
-  expect(drawer).not.toHaveClass('pf-m-inline');
+  await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+  const panel = await screen.findByText('Panel body');
+  // Scoped to the data view: PF's in-place drawer, not the page overlay.
+  expect(container).toContainElement(panel);
+  const drawer = panel.closest('.pf-v6-c-drawer');
   expect(drawer).toHaveClass('pf-m-expanded');
+  expect(drawer).not.toHaveClass('pf-m-inline');
+  expect(drawer).not.toHaveClass('pf-m-viewport');
+  expect(document.querySelector('.pf-v6-c-backdrop')).toBeNull();
+  expect(drawer).toContainElement(screen.getByRole('grid', { name: 'Overlay panel' }));
 });
 
-it('uses static inline drawer when responsive={false}', () => {
+it('sits the panel inline beside the table at responsive.inline', () => {
   const { container } = render(
     <LwDataView
-      aria-label='Static drawer'
+      aria-label='Inline drawer'
       columns={columns}
       rows={rows}
       panel={<div>Panel</div>}
       isPanelExpanded
-      responsive={false}
+      responsive={INLINE}
     />,
   );
 
-  const drawer = container.querySelector('.pf-v6-c-drawer');
-  // Opt-out of responsive — always inline regardless of viewport.
-  expect(drawer).toHaveClass('pf-m-inline');
+  expect(container.querySelector('.pf-v6-c-drawer')).toHaveClass('pf-m-inline');
 });
 
 // ─── Built-in toolbar ─────────────────────────────────────────────────────────
@@ -854,6 +869,7 @@ it('derives drawer expanded state and close handler from panelToggle', async () 
       aria-label='Consolidated panel'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<div>Panel body</div>}
       panelToggle={{ isExpanded: true, onToggle: handleToggle }}
     />,
@@ -874,9 +890,8 @@ it('derives drawer expanded state and close handler from panelToggle', async () 
 // control via panelToggle.isExpanded / isPanelExpanded.
 
 it('defaults the panel collapsed when uncontrolled and below the inline breakpoint', () => {
-  // JSDOM has no matchMedia → useLwBreakpoint returns 'lg', below the default
-  // inline threshold ('2xl') → uncontrolled default is collapsed.
-  const { container } = render(
+  // At lg, below the default inline threshold ('2xl') → uncontrolled default is collapsed.
+  render(
     <LwDataView
       aria-label='Uncontrolled panel'
       columns={columns}
@@ -886,7 +901,7 @@ it('defaults the panel collapsed when uncontrolled and below the inline breakpoi
     />,
   );
 
-  expect(container.querySelector('.pf-v6-c-drawer')).not.toHaveClass('pf-m-expanded');
+  expect(screen.queryByText('Panel body')).not.toBeInTheDocument();
 });
 
 it('toggles the uncontrolled panel open/closed via the built-in toggle button — no page state required', async () => {
@@ -897,32 +912,32 @@ it('toggles the uncontrolled panel open/closed via the built-in toggle button �
       aria-label='Uncontrolled panel'
       columns={columns}
       rows={rows}
+      responsive={INLINE}
       panel={<div>Panel body</div>}
       panelToggle={{}}
     />,
   );
 
+  // Inline, so it starts open.
   const drawer = container.querySelector('.pf-v6-c-drawer')!;
-  expect(drawer).not.toHaveClass('pf-m-expanded');
-
-  await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
   expect(drawer).toHaveClass('pf-m-expanded');
 
   await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
   expect(drawer).not.toHaveClass('pf-m-expanded');
+
+  await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+  expect(drawer).toHaveClass('pf-m-expanded');
 });
 
-it('defaults the panel expanded when uncontrolled and responsive is opted out', () => {
-  // responsive={false} = static inline drawer; with no breakpoint to gate on,
-  // uncontrolled defaults open.
+it('defaults the panel open when uncontrolled and the panel sits inline', () => {
   const { container } = render(
     <LwDataView
-      aria-label='Static inline panel'
+      aria-label='Inline panel'
       columns={columns}
       rows={rows}
       panel={<div>Panel body</div>}
       panelToggle={{}}
-      responsive={false}
+      responsive={INLINE}
     />,
   );
 
@@ -1062,7 +1077,7 @@ it('keeps the toolbar and headers when the current page is empty but results exi
 
 it('keeps the toolbar and panel when zero rows are caused by active filters (onClearFilters)', async () => {
   const onClearFilters = jest.fn();
-  const { container } = render(
+  render(
     <LwDataView
       aria-label='Filtered empty table'
       columns={columns}
@@ -1073,7 +1088,7 @@ it('keeps the toolbar and panel when zero rows are caused by active filters (onC
   );
 
   expect(screen.getByRole('textbox', { name: 'Filter rows' })).toBeInTheDocument();
-  expect(container.querySelector('.pf-v6-c-drawer')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Toggle filters' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
   expect(onClearFilters).toHaveBeenCalledTimes(1);
 });
@@ -1093,7 +1108,7 @@ it('keeps the toolbar when zero rows follow a non-empty search value', () => {
 });
 
 it('keeps the chrome when hasActiveFilters is set even without onClearFilters', () => {
-  const { container } = render(
+  render(
     <LwDataView
       aria-label='Has active filters table'
       columns={columns}
@@ -1105,7 +1120,7 @@ it('keeps the chrome when hasActiveFilters is set even without onClearFilters', 
 
   expect(screen.getByText('No results match')).toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Filter rows' })).toBeInTheDocument();
-  expect(container.querySelector('.pf-v6-c-drawer')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Toggle filters' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument();
 });
 
@@ -1396,4 +1411,118 @@ it('leaves rows untouched when they are a single server page', () => {
   expect(within(table).getAllByRole('row').slice(1)).toHaveLength(4);
   // The caller's itemCount stands — 97 items at perPage 2 is 49 pages.
   expect(screen.getAllByLabelText('Current page')[0]).toHaveAttribute('max', '49');
+});
+
+describe('filters, search and error (D32–D34)', () => {
+  const columns = [
+    { key: 'name', cell: 'Name' },
+    { key: 'ecosystem', cell: 'Ecosystem', status: 'support' },
+  ];
+  const items = [{ id: 'a', name: 'alpha', ecosystem: 'Go', support: 'unsupported' }];
+  const groups = [
+    {
+      id: 'match',
+      label: 'Match',
+      options: [
+        { value: 'exact', label: 'Exact' },
+        { value: 'partial', label: 'Partial' },
+      ],
+    },
+    { id: 'hidden-elsewhere', options: [] },
+  ];
+
+  it('builds the filter panel, its count and Reset from filter data', async () => {
+    const user = userEvent.setup();
+    const onChange = jest.fn();
+    const onSearch = jest.fn();
+    const { rerender } = render(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={items}
+        responsive={INLINE}
+        filters={{ groups, values: {}, onChange }}
+        search={{ value: '', onChange: onSearch, ariaLabel: 'Search' }}
+      />,
+    );
+
+    const form = screen.getByRole('form', { name: 'Filter categories' });
+    expect(screen.getByRole('heading', { name: 'Filters' })).toBeInTheDocument();
+    await user.click(within(form).getByLabelText('Partial'));
+    expect(onChange).toHaveBeenCalledWith({ match: ['partial'] });
+
+    // A value kept for a group that isn't shown doesn't count.
+    rerender(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={items}
+        responsive={INLINE}
+        filters={{ groups, values: { match: ['partial'], gone: ['x'] }, onChange }}
+        search={{ value: 'al', onChange: onSearch, ariaLabel: 'Search' }}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Filters (2)' })).toBeInTheDocument();
+    // The search box's clear button is also named "Reset"; the panel's has the text.
+    const reset = screen
+      .getAllByRole('button', { name: 'Reset' })
+      .find((button) => button.textContent === 'Reset');
+    await user.click(reset!);
+    expect(onChange).toHaveBeenLastCalledWith({});
+    expect(onSearch).toHaveBeenLastCalledWith('');
+  });
+
+  it('applies typed search after the debounce, and short text as empty', async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const onSearch = jest.fn();
+    render(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={items}
+        search={{ value: '', onChange: onSearch, ariaLabel: 'Search', minLength: 2 }}
+      />,
+    );
+    await user.type(screen.getByRole('textbox', { name: 'Search' }), 'a');
+    jest.advanceTimersByTime(600);
+    expect(onSearch).not.toHaveBeenCalled();
+    await user.type(screen.getByRole('textbox', { name: 'Search' }), 'b');
+    expect(onSearch).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(600);
+    expect(onSearch).toHaveBeenCalledWith('ab');
+    jest.useRealTimers();
+  });
+
+  it('renders a status label beside a text value, and the error body', () => {
+    const { rerender } = render(
+      <LwDataView aria-label='Packages' columns={columns} items={items} />,
+    );
+    expect(screen.getByText('Go')).toBeInTheDocument();
+    expect(screen.getByText('Unsupported')).toBeInTheDocument();
+
+    rerender(
+      <LwDataView
+        aria-label='Packages'
+        columns={columns}
+        items={[]}
+        isError
+        errorState={{ titleText: 'Unable to load packages' }}
+      />,
+    );
+    expect(screen.getByText('Unable to load packages')).toBeInTheDocument();
+  });
+});
+
+it('lists status counts in registry order, whatever order the record has them in', () => {
+  const { container } = render(
+    <LwDataView
+      aria-label='Packages'
+      columns={[{ key: 'counts', cell: 'CVEs', type: 'statusCounts' }]}
+      items={[{ id: 'a', counts: { low: 4, critical: 1, moderate: 3, important: 2 } }]}
+    />,
+  );
+
+  const counts = [...container.querySelectorAll('.lw-c-data-view__status-count')];
+  expect(counts.map((count) => count.textContent)).toEqual(['1', '2', '3', '4']);
 });

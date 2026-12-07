@@ -2,17 +2,15 @@ import {
   Button,
   ClipboardCopy,
   ClipboardCopyVariant,
-  Content,
   Flex,
-  Skeleton,
   Stack,
   StackItem,
   Tab,
   TabContent,
   Tabs,
   TabTitleText,
-  Title,
 } from '@patternfly/react-core';
+import { LwContent, LwTitle } from 'kit/components/primitives';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import React, { createRef, useMemo, useState } from 'react';
 
@@ -24,7 +22,8 @@ import {
   getPythonPackageUsageSnippetTabs,
 } from '../components/packageDependencySnippets';
 import LatestReleaseFixes from '../components/LatestReleaseFixes';
-import { fixesCardHeight, fixesCardWidth } from '../components/FixesCard';
+import { LwMetricsCard } from 'kit/components/assemblies';
+import { lightwellConfig } from 'kit/lightwell.config';
 import { useLatestReleaseFixes } from '../hooks/useLatestReleaseFixes';
 import { getPackageCoordinate } from '../utils/format';
 import { getPackageByRepositoryDescription, toLightwellEcosystem } from '../../helpers';
@@ -130,7 +129,7 @@ const PackageOverviewTab = ({
     <Stack hasGutter>
       {tab.snippets.map((snippet) => (
         <StackItem key={snippet.label}>
-          <Content component='p'>{snippet.label}</Content>
+          <LwContent component='p'>{snippet.label}</LwContent>
           <ClipboardCopy
             isReadOnly
             isCode
@@ -149,22 +148,23 @@ const PackageOverviewTab = ({
   return (
     <Flex direction={{ default: 'column' }} gap={{ default: 'gapLg' }}>
       <Stack hasGutter>
-        <Title headingLevel='h2' size='xl'>
+        <LwTitle headingLevel='h2' size='xl'>
           About this package
-        </Title>
-        <Content component='p' className={spacing.mb_0}>
+        </LwTitle>
+        <LwContent component='p' className={spacing.mb_0}>
           {summary ?? 'Package description not yet available.'}
-        </Content>
-        {packageDescription && <Content component='p'>{packageDescription}</Content>}
+        </LwContent>
+        {packageDescription && <LwContent component='p'>{packageDescription}</LwContent>}
       </Stack>
       {showLatestReleaseFixes && (
         <>
           {isLoadingAdvisories && !latestReleaseFixes && (
-            <Skeleton
-              height={fixesCardHeight}
-              width={fixesCardWidth}
-              style={{ maxWidth: '100%' }}
-              screenreaderText='Loading package advisories'
+            <LwMetricsCard
+              items={lightwellConfig.vulnerabilitySeverity.scale.map((severity) => ({
+                status: severity,
+                isLoading: true,
+                loadingScreenReaderText: 'Loading package advisories',
+              }))}
             />
           )}
           {latestReleaseFixes && (
@@ -178,10 +178,10 @@ const PackageOverviewTab = ({
         </>
       )}
       <Stack hasGutter>
-        <Title headingLevel='h2' size='xl'>
+        <LwTitle headingLevel='h2' size='xl'>
           How to use
-        </Title>
-        <Content>
+        </LwTitle>
+        <LwContent>
           {repository ? (
             <span>
               First,{' '}
@@ -203,7 +203,7 @@ const PackageOverviewTab = ({
           ) : (
             <span>{`First, ${configureBuildToolText} to use this repository.`}</span>
           )}
-        </Content>
+        </LwContent>
         <Tabs
           activeKey={activeTabKey}
           onSelect={(_, eventKey) => setActiveTabKey(eventKey as string)}

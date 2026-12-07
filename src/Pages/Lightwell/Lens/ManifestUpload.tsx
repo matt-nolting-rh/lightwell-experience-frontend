@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
-import { CardBody, Content } from '@patternfly/react-core';
+import { CardBody } from '@patternfly/react-core';
 import {
   LwPageHeader,
   PageChromeSlot,
   PageChromeSlots,
   PageTitleStack,
 } from 'kit/components/assemblies';
-import { LwCard } from 'kit/components/primitives';
+import { LwCard, LwContent } from 'kit/components/primitives';
 import { useManifestUpload } from './hooks/useManifestUpload';
 import AnalysisProgress from './components/AnalysisProgress';
 import ManifestFormatPopover from './components/ManifestFormatPopover';
@@ -71,7 +71,7 @@ const ManifestUpload = () => {
       </PageChromeSlots>
       <PageChromeSlots>
         <PageChromeSlot>
-          <Content>
+          <LwContent>
             Supported formats: CSV, CycloneDX, SPDX, POM, requirements.txt
             <br />
             Analysis of a pom.xml is not accurate by itself, because it does not include all
@@ -80,7 +80,7 @@ const ManifestUpload = () => {
             Upload an SBOM for a more accurate analysis. <GenerateSbomPopover />
             <br />
             File size limit: Up to 10MB for POM files. Up to 15MB for all other supported formats.
-          </Content>
+          </LwContent>
         </PageChromeSlot>
       </PageChromeSlots>
     </LwPageHeader>

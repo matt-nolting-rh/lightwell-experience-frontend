@@ -1,18 +1,10 @@
 import { Content, Title } from '@patternfly/react-core';
 import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import type { AsyncState } from '@redhat-cloud-services/types';
-import { t_global_border_color_nonstatus_blue_default } from '@patternfly/react-tokens/dist/esm/t_global_border_color_nonstatus_blue_default';
-import { t_global_border_color_nonstatus_gray_default } from '@patternfly/react-tokens/dist/esm/t_global_border_color_nonstatus_gray_default';
-import { t_global_border_color_nonstatus_green_default } from '@patternfly/react-tokens/dist/esm/t_global_border_color_nonstatus_green_default';
-import { t_global_border_color_nonstatus_orange_default } from '@patternfly/react-tokens/dist/esm/t_global_border_color_nonstatus_orange_default';
-import { t_global_border_color_nonstatus_purple_default } from '@patternfly/react-tokens/dist/esm/t_global_border_color_nonstatus_purple_default';
-import { t_global_border_color_nonstatus_teal_default } from '@patternfly/react-tokens/dist/esm/t_global_border_color_nonstatus_teal_default';
-import { t_global_color_status_danger_default } from '@patternfly/react-tokens/dist/esm/t_global_color_status_danger_default';
 
-import type { LwStepIconColorKey } from 'kit/lightwell.config';
+import { getLwStatus } from 'kit/components/components.config';
 
 import {
-  NO_REMEDIATION_LABEL,
   ON_HOLD_STATUS,
   STATUSES,
   statusDetail,
@@ -20,7 +12,6 @@ import {
   vulnerabilityStatusLabel,
   UNREMEDIATED_STATUS,
 } from '../constants';
-import { getPipelineStepPresentation } from '../pipeline';
 import type { BeaconPdfAdditionalData, BeaconPdfColumn, BeaconPdfData } from './beaconPdf';
 import {
   createDefaultVulnerabilityColumns,
@@ -28,18 +19,8 @@ import {
   getVisibleVulnerabilityColumns,
 } from '../utils/vulnerabilityTableColumns';
 
-/** Print-safe fills for `lightwellConfig.colors.stepIcon`. PDF HTML may not load the theme sheet. */
-const PDF_STEP_FILL: Partial<Record<LwStepIconColorKey, string>> = {
-  blue: t_global_border_color_nonstatus_blue_default.value,
-  exact: t_global_border_color_nonstatus_green_default.value,
-  none: t_global_border_color_nonstatus_gray_default.value,
-  orange: t_global_border_color_nonstatus_orange_default.value,
-  purple: t_global_border_color_nonstatus_purple_default.value,
-  teal: t_global_border_color_nonstatus_teal_default.value,
-  red: t_global_color_status_danger_default.value,
-};
-
-const DEFAULT_COUNT_FILL = PDF_STEP_FILL.blue ?? '#004d99';
+/** Print-safe paint: the status registry's raw token value (PDF HTML may not load the theme). */
+const pdfPaint = (status: string) => getLwStatus(status).paint?.value;
 
 type BeaconPdfTemplateProps = {
   asyncData: AsyncState<BeaconPdfData>;
@@ -62,25 +43,17 @@ const BeaconPdfTemplate = ({ asyncData, additionalData }: BeaconPdfTemplateProps
   const isFiltered = additionalData?.isFiltered === true;
   const lastUpdated = additionalData?.lastUpdated;
   const statusCounts = meta?.statusCounts ?? {};
-  // LwMetricsCount paints a blue bar when `color` is omitted. Critical overrides to red.
+  // Same statuses as the on-screen summary counts.
   const summaryMetrics = [
-    { label: 'Total', value: meta?.count ?? vulnerabilities.length, fill: DEFAULT_COUNT_FILL },
-    {
-      label: 'Critical',
-      value: meta?.criticalCount ?? 0,
-      fill: PDF_STEP_FILL.red ?? DEFAULT_COUNT_FILL,
-    },
-    {
-      label: ON_HOLD_STATUS,
-      value: statusCounts[ON_HOLD_STATUS] ?? 0,
-      fill: PDF_STEP_FILL.none ?? DEFAULT_COUNT_FILL,
-    },
-    {
-      label: NO_REMEDIATION_LABEL,
-      value: statusCounts[UNREMEDIATED_STATUS] ?? 0,
-      fill: DEFAULT_COUNT_FILL,
-    },
-  ];
+    { status: 'total', value: meta?.count ?? vulnerabilities.length },
+    { status: 'critical', value: meta?.criticalCount ?? 0 },
+    { status: ON_HOLD_STATUS, value: statusCounts[ON_HOLD_STATUS] ?? 0 },
+    { status: UNREMEDIATED_STATUS, value: statusCounts[UNREMEDIATED_STATUS] ?? 0 },
+  ].map(({ status, value }) => ({
+    label: statusLabel(status),
+    value,
+    fill: pdfPaint(status),
+  }));
 
   return (
     <div className={`beacon-pdf ${landscape ? 'beacon-pdf--landscape' : 'beacon-pdf--portrait'}`}>
@@ -266,14 +239,14 @@ const BeaconPdfTemplate = ({ asyncData, additionalData }: BeaconPdfTemplateProps
           </div>
           <div className='beacon-pdf-pipeline' role='list' aria-label='Submission pipeline metrics'>
             {STATUSES.map((status, index) => {
-              const presentation = getPipelineStepPresentation(status);
-              const fill = PDF_STEP_FILL[presentation.color] || DEFAULT_COUNT_FILL;
+              const { icon: Glyph } = getLwStatus(status);
+              const fill = pdfPaint(status);
 
               return (
                 <div key={status} className='beacon-pdf-step' role='listitem'>
                   <div className='beacon-pdf-step-track'>
                     <span className='beacon-pdf-step-icon' style={{ backgroundColor: fill }}>
-                      {presentation.icon}
+                      {Glyph ? <Glyph /> : null}
                     </span>
                     {index < STATUSES.length - 1 ? (
                       <span className='beacon-pdf-step-connector' aria-hidden='true' />

@@ -1,6 +1,6 @@
-import { Modal, ModalBody, ModalHeader, ModalVariant } from '@patternfly/react-core';
 import { cloneElement, ReactElement, useState } from 'react';
 
+import { LwModal } from 'kit/components/primitives';
 import { ContentItem } from 'services/Content/ContentApi';
 
 import { formatRepositoryName } from '../../helpers';
@@ -32,22 +32,14 @@ const ConnectRepositoryModal = ({ repository, children }: ConnectRepositoryModal
   return (
     <>
       {trigger}
-      <Modal
-        variant={ModalVariant.large}
-        position='top'
+      <LwModal
+        variant='large'
         isOpen={isOpen}
         onClose={closeModal}
-        aria-labelledby='lightwell-connect-repository-modal-title'
         ouiaId='lightwell-connect-repository-modal'
-      >
-        <ModalHeader
-          title={`Connect to ${formatRepositoryName(repository.content_type, repository.security_level, repository.name)}`}
-          labelId='lightwell-connect-repository-modal-title'
-        />
-        <ModalBody>
-          <ConnectRepositoryContent repository={repository} />
-        </ModalBody>
-      </Modal>
+        hasHeader={`Connect to ${formatRepositoryName(repository.content_type, repository.security_level, repository.name)}`}
+        hasBody={<ConnectRepositoryContent repository={repository} />}
+      />
     </>
   );
 };

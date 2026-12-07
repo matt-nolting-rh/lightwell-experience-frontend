@@ -1,4 +1,5 @@
-import { Button, Flex, Label, Title } from '@patternfly/react-core';
+import { Button, Flex, Label } from '@patternfly/react-core';
+import { LwTitle } from 'kit/components/primitives';
 import { Table, TableVariant, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { useMemo } from 'react';
 
@@ -28,9 +29,9 @@ const PackageVersionsTab = ({
 
   return (
     <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
-      <Title headingLevel='h2' size='lg'>
+      <LwTitle headingLevel='h2' size='lg'>
         Available versions
-      </Title>
+      </LwTitle>
       <Table aria-label='Available versions' variant={TableVariant.compact}>
         <Thead>
           <Tr>

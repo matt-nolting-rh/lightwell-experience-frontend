@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import RhUiInProgressIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-in-progress-icon';
 import RhUiPendingIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-pending-icon';
 
+import { getLwStatus } from 'kit/components/components.config';
 import { LwMetricsStepper } from './metrics-stepper';
 
 const steps = [
@@ -92,36 +93,33 @@ it('wraps string/number values in PF Truncate without maxChars / pf-m-fixed', ()
   expect(truncate?.textContent).toContain('123456789012');
 });
 
-it('maps steps[].color to stepIcon CSS var when hydrated', () => {
+it('paints each step icon from its status when hydrated', () => {
   const { container } = render(
     <LwMetricsStepper
       aria-label='Pipeline metrics'
       isHydrated
       steps={[
-        { ...steps[0], color: 'blue' },
-        { ...steps[1], color: 'orange' },
-        { ...steps[2], color: 'none' },
+        { ...steps[0], status: 'submitted' },
+        { ...steps[1], status: 'classified' },
+        { ...steps[2], status: 'duplicate' },
       ]}
     />,
   );
 
   const colored = container.querySelectorAll('.lw-m-color');
   expect(colored).toHaveLength(3);
-  expect(colored[0]).toHaveStyle({
-    '--lw-metrics-step-icon-bg': 'var(--lw-color--step-icon--blue)',
+  (['submitted', 'classified', 'duplicate'] as const).forEach((status, index) => {
+    expect(colored[index]).toHaveStyle({
+      '--lw-metrics-step-icon-bg': getLwStatus(status).paint?.var,
+    });
   });
-  expect(colored[1]).toHaveStyle({
-    '--lw-metrics-step-icon-bg': 'var(--lw-color--step-icon--orange)',
-  });
-  expect(colored[2]).toHaveStyle({
-    '--lw-metrics-step-icon-bg': 'var(--lw-color--match-status--none)',
-  });
+  // Neutral paint takes the dark glyph.
   expect(colored[2]).toHaveClass('lw-m-color-muted-fg');
 });
 
-it('does not apply color classes while unhydrated', () => {
+it('does not paint step icons while unhydrated', () => {
   const { container } = render(
-    <LwMetricsStepper aria-label='Pipeline metrics' steps={[{ ...steps[0], color: 'exact' }]} />,
+    <LwMetricsStepper aria-label='Pipeline metrics' steps={[{ ...steps[0], status: 'exact' }]} />,
   );
 
   expect(container.querySelector('.lw-m-color')).toBeNull();

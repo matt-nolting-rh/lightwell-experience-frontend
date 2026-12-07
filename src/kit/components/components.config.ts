@@ -5,12 +5,33 @@ import RhUiSeverityImportantFillIcon from '@patternfly/react-icons/dist/esm/icon
 import RhUiSeverityMinorFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-minor-fill-icon';
 import RhUiSeverityModerateFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-moderate-fill-icon';
 import RhUiSeverityNoneFillIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-severity-none-fill-icon';
+import BanIcon from '@patternfly/react-icons/dist/esm/icons/ban-icon';
+import BundleIcon from '@patternfly/react-icons/dist/esm/icons/bundle-icon';
+import CheckCircleIcon from '@patternfly/react-icons/dist/esm/icons/check-circle-icon';
+import CheckDoubleIcon from '@patternfly/react-icons/dist/esm/icons/check-double-icon';
+import CloneIcon from '@patternfly/react-icons/dist/esm/icons/clone-icon';
+import ExclamationTriangleIcon from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
+import OutlinedHourglassIcon from '@patternfly/react-icons/dist/esm/icons/outlined-hourglass-icon';
+import PauseCircleIcon from '@patternfly/react-icons/dist/esm/icons/pause-circle-icon';
+import RhUiInProgressIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-in-progress-icon';
+import RhUiPendingIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-pending-icon';
+import UploadIcon from '@patternfly/react-icons/dist/esm/icons/upload-icon';
 import {
+  t_chart_color_yellow_100,
+  t_chart_color_yellow_200,
+  t_chart_color_yellow_300,
+  t_chart_color_yellow_400,
+  t_global_border_color_nonstatus_blue_default,
+  t_global_border_color_nonstatus_gray_default,
+  t_global_border_color_nonstatus_green_default,
+  t_global_border_color_nonstatus_orange_default,
+  t_global_border_color_nonstatus_purple_default,
+  t_global_border_color_nonstatus_teal_default,
+  t_global_border_color_nonstatus_yellow_default,
   t_global_icon_color_severity_critical_default,
   t_global_icon_color_severity_important_default,
   t_global_icon_color_severity_minor_default,
   t_global_icon_color_severity_moderate_default,
-  t_global_icon_color_severity_none_default,
 } from '@patternfly/react-tokens';
 import {
   ClipboardCopyVariant,
@@ -39,7 +60,7 @@ import type { DataViewTableBasicProps } from '@patternfly/react-data-view/dist/d
 import type { DataViewToolbarProps } from '@patternfly/react-data-view/dist/dynamic/DataViewToolbar';
 import type { ErrorStateProps } from '@redhat-cloud-services/frontend-components/ErrorState';
 
-import { lightwellConfig, type LwStepIconColorKey } from '../lightwell.config';
+import { lightwellConfig } from '../lightwell.config';
 
 /**
  * Lightwell components domain config.
@@ -169,38 +190,66 @@ export type LwLabelConfig = Partial<LabelProps>;
 // ─── Shared: status ───────────────────────────────────────────────────────────
 
 /**
- * Lightwell statuses. Named as the data names them (severity, match), so pages pass
- * the raw value — `status={v.severity}` — and each kit component maps it to its look.
+ * Lightwell statuses — the one registry for every status → look in the product. Named as
+ * the data names them, camelCased (`'Fix in Progress'` → `fixInProgress`), so pages pass
+ * the raw value — `status={v.severity}` — and every kit unit (label, icon, metrics count,
+ * stepper, donut) reads the same entry.
  */
 export type LwStatus =
+  // Labels
   | 'techPreview'
   | 'validated'
   | 'remediated'
   | 'predisclosure'
+  | 'unsupported'
+  // Severity
   | 'critical'
   | 'important'
   | 'moderate'
   | 'low'
   | 'none'
+  // Match, and partial-match level
   | 'exact'
   | 'partial'
-  | 'unsupported';
+  | 'patch'
+  | 'minor'
+  | 'major'
+  | 'differentMajor'
+  // Remediation pipeline
+  | 'submitted'
+  | 'classified'
+  | 'fixInProgress'
+  | 'validation'
+  | 'lightwellNetwork'
+  | 'upstreaming'
+  | 'published'
+  | 'onHold'
+  | 'unremediated'
+  | 'inPipeline'
+  | 'duplicate'
+  // Package-url validity (Submissions)
+  | 'valid'
+  | 'invalid'
+  | 'notAPurl'
+  | 'missingVersion'
+  // Totals
+  | 'total';
 
-/** What `status` accepts: the status, or the same value capitalized (`'Critical'`). */
-export type LwStatusValue = LwStatus | Capitalize<LwStatus>;
+/** What `status` accepts: a status, or a raw data value that normalizes to one. */
+export type LwStatusValue = LwStatus | (string & {});
 
 /** A PF token: `var` on screen; `value` where no CSS loads (PDF) or a raw color is needed. */
 export type LwToken = { var: string; value: string };
 
 /**
- * One status, everywhere it shows. `label` = default text; `icon` / `iconColor` = the
- * status glyph (`LwLabel`, `LwIcon`) and its paint — also read by charts and the PDF,
- * which can't use kit CSS. Icon color is a PF token, not a class, for that reason.
+ * One status, everywhere it shows. `label` = default text; `color` / `variant` = `LwLabel`;
+ * `icon` = the status glyph; `paint` = its one color — icon glyph, count bar, step
+ * background, chart slice. A PF token, not a class: charts and the PDF can't use kit CSS.
  */
 export type LwStatusLook = Pick<LabelProps, 'color' | 'variant'> & {
   label?: string;
   icon?: ComponentType<{ style?: CSSProperties }>;
-  iconColor?: LwToken;
+  paint?: LwToken;
 };
 
 export type LwStatusConfig = Record<LwStatus, LwStatusLook>;
@@ -287,11 +336,11 @@ export type LwMetricsStepperConfig = Partial<LwMetricsStepperPassthroughProps> &
 
 // ─── Assembly: LwMetricsCount (PF text + bar) ─────────────────────────────────
 
-/** Owned defaults for `LwMetricsCount` (layout direction + bar color). */
+/** Owned defaults for `LwMetricsCount` (layout direction + default status). */
 export type LwMetricsCountConfig = {
   direction?: 'column' | 'row';
-  /** Default status-bar key when call site omits `color`. */
-  color?: LwStepIconColorKey;
+  /** Default status (bar paint) when the call site omits `status`. */
+  status?: LwStatus;
 };
 
 // ─── Assembly: LwMetricsCard (LwCard shell) ───────────────────────────────────
@@ -327,10 +376,10 @@ export type LwDrawerConfig = Partial<
   Omit<import('@patternfly/react-core').DrawerProps, 'children' | 'ref'>
 >;
 
-/** Defaults for the `LwDrawer` panel (`DrawerPanelContent`), per drawer mode;
+/** Defaults for the `LwDrawer` panel (`DrawerPanelContent`), per panel role;
  * call-site `panelProps` win via merge. */
 export type LwDrawerPanelConfig = Record<
-  'overlay' | 'inPlace',
+  'detail' | 'filter',
   Partial<Omit<DrawerPanelContentProps, 'children'>>
 >;
 
@@ -382,6 +431,10 @@ export type LwDataViewConfig = Partial<LwDataViewPassthroughProps> & {
    * pagination, which always uses the call site's own `perPage`.
    */
   defaultPerPage?: number;
+  /** Width a sticky column (`isSticky`) holds when it doesn't set PF `stickyMinWidth`. */
+  stickyMinWidth?: string;
+  /** Delay before typed search text reaches `search.onChange` (D33). Clearing is immediate. */
+  searchDebounceMs?: number;
   /**
    * `ToolbarItem` props applied to the top pagination item in the built-in toolbar.
    * Default: hides on small screens and shows at `md`+, matching standard responsive
@@ -480,17 +533,17 @@ export const componentsConfig: LwComponentsConfig = {
     isPill: true,
   },
   drawerPanel: {
-    // The standard Lightwell drawer panel: glass and resizable.
-    // Overlay = detail drawer over the page; capped to the viewport on narrow screens.
-    overlay: {
+    // The standard Lightwell drawer panel: glass and resizable; sized by role.
+    // Detail = a record's details; capped to the viewport on narrow screens.
+    detail: {
       isGlass: true,
       isResizable: true,
       defaultSize: 'min(100%, 52rem)',
       minSize: 'min(100%, 28rem)',
       maxSize: '100%',
     },
-    // In place = sidebar beside page content (LwDataView filter panel).
-    inPlace: {
+    // Filter = the LwDataView filter panel, inline beside the table at wide viewports.
+    filter: {
       isGlass: true,
       isResizable: true,
       defaultSize: '260px',
@@ -515,45 +568,115 @@ export const componentsConfig: LwComponentsConfig = {
   descriptionList: {
     // No Lightwell-specific DescriptionList defaults yet — PF default pattern only.
   },
-  // Shared status map — change a status's look here, once.
+  // The status registry — change a status's look here, once.
   status: {
     techPreview: { color: 'purple', icon: InfoCircleIcon },
     validated: { color: 'purple', variant: 'outline' },
     remediated: { color: 'orange', variant: 'outline' },
     predisclosure: { color: 'orange' },
+    unsupported: { label: 'Unsupported', color: 'grey' },
+
     critical: {
       label: 'Critical',
       color: 'red',
       icon: RhUiSeverityCriticalFillIcon,
-      iconColor: t_global_icon_color_severity_critical_default,
+      paint: t_global_icon_color_severity_critical_default,
     },
     important: {
       label: 'Important',
       color: 'orange',
       icon: RhUiSeverityImportantFillIcon,
-      iconColor: t_global_icon_color_severity_important_default,
+      paint: t_global_icon_color_severity_important_default,
     },
     moderate: {
       label: 'Moderate',
       color: 'yellow',
       icon: RhUiSeverityModerateFillIcon,
-      iconColor: t_global_icon_color_severity_moderate_default,
+      paint: t_global_icon_color_severity_moderate_default,
     },
     low: {
       label: 'Low',
       color: 'blue',
       icon: RhUiSeverityMinorFillIcon,
-      iconColor: t_global_icon_color_severity_minor_default,
+      paint: t_global_icon_color_severity_minor_default,
     },
     none: {
       label: 'None',
       color: 'grey',
       icon: RhUiSeverityNoneFillIcon,
-      iconColor: t_global_icon_color_severity_none_default,
+      paint: t_global_border_color_nonstatus_gray_default,
     },
-    exact: { label: 'Exact', color: 'green' },
-    partial: { label: 'Partial', color: 'yellow' },
-    unsupported: { label: 'Unsupported', color: 'grey' },
+
+    exact: { label: 'Exact', color: 'green', paint: t_global_border_color_nonstatus_green_default },
+    partial: {
+      label: 'Partial',
+      color: 'yellow',
+      paint: t_global_border_color_nonstatus_yellow_default,
+    },
+    // Partial-match levels: one yellow ramp, darkest = closest match.
+    patch: { label: 'Same patch', paint: t_chart_color_yellow_400 },
+    minor: { label: 'Same minor', paint: t_chart_color_yellow_300 },
+    major: { label: 'Same major', paint: t_chart_color_yellow_200 },
+    differentMajor: { label: 'None (different major)', paint: t_chart_color_yellow_100 },
+
+    submitted: {
+      label: 'Submitted',
+      icon: RhUiPendingIcon,
+      paint: t_global_border_color_nonstatus_blue_default,
+    },
+    classified: {
+      label: 'Classified',
+      icon: CheckCircleIcon,
+      paint: t_global_border_color_nonstatus_green_default,
+    },
+    fixInProgress: {
+      label: 'Fix in progress',
+      icon: RhUiInProgressIcon,
+      paint: t_global_border_color_nonstatus_orange_default,
+    },
+    validation: {
+      label: 'Validating',
+      icon: OutlinedHourglassIcon,
+      paint: t_global_border_color_nonstatus_purple_default,
+    },
+    lightwellNetwork: {
+      label: 'Available in Lightwell Network',
+      icon: BundleIcon,
+      paint: t_global_border_color_nonstatus_teal_default,
+    },
+    upstreaming: {
+      label: 'Upstreaming',
+      icon: UploadIcon,
+      paint: t_global_border_color_nonstatus_blue_default,
+    },
+    published: {
+      label: 'Published',
+      icon: CheckDoubleIcon,
+      paint: t_global_border_color_nonstatus_green_default,
+    },
+    onHold: {
+      label: 'On Hold',
+      icon: PauseCircleIcon,
+      paint: t_global_border_color_nonstatus_yellow_default,
+    },
+    unremediated: {
+      label: 'No remediation',
+      icon: BanIcon,
+      paint: t_global_border_color_nonstatus_gray_default,
+    },
+    inPipeline: { label: 'In Pipeline', paint: t_global_border_color_nonstatus_green_default },
+    duplicate: {
+      label: 'Duplicate',
+      icon: CloneIcon,
+      paint: t_global_border_color_nonstatus_gray_default,
+    },
+
+    valid: { label: 'Valid', color: 'green' },
+    invalid: { label: 'Invalid', color: 'yellow', icon: ExclamationTriangleIcon },
+    notAPurl: { label: 'Not a purl', color: 'yellow', icon: ExclamationTriangleIcon },
+    missingVersion: { label: 'Missing version', color: 'yellow', icon: ExclamationTriangleIcon },
+
+    total: { label: 'Total', paint: t_global_border_color_nonstatus_blue_default },
   },
   emptyState: {
     // Root-only harness — no Lightwell-specific EmptyState defaults yet.
@@ -578,8 +701,9 @@ export const componentsConfig: LwComponentsConfig = {
     // No Lightwell-specific Form defaults yet.
   },
   modal: {
-    // Root-only harness — no Lightwell-specific Modal defaults yet.
-    // `variant` / `position` stay call-site opts until a shared baseline earns them.
+    // Every Lightwell modal opens at the top; medium unless the content needs more room.
+    variant: 'medium',
+    position: 'top',
   },
   clipboardCopy: {
     isReadOnly: true,
@@ -608,8 +732,8 @@ export const componentsConfig: LwComponentsConfig = {
   },
   metricsCount: {
     direction: 'column',
-    // Token-backed bar when call site omits `color` (e.g. Beacon Total → stepIcon.blue).
-    color: 'blue',
+    // Bar when the call site omits `status` (e.g. Beacon Total).
+    status: 'total',
   },
   metricsCard: {
     // Shell defaults live on LwCard / call-site composition.
@@ -636,6 +760,10 @@ export const componentsConfig: LwComponentsConfig = {
     // Starting perPage for uncontrolled pagination (page state owned by
     // LwDataView when the call site doesn't supply page/onSetPage).
     defaultPerPage: 10,
+    // Sticky column width; later sticky columns offset by the ones before them.
+    stickyMinWidth: '220px',
+    // Typed search reaches the call site (and its query) after this pause.
+    searchDebounceMs: 500,
     // Responsive grid breakpoint — collapse to stacked mobile layout at lg.
     gridBreakPoint: 'grid-lg' as const,
     // Striped rows for legibility on dense tables.
@@ -686,9 +814,16 @@ export function getLwDescriptionListDefaults(): LwDescriptionListConfig {
   return { ...componentsConfig.descriptionList };
 }
 
-/** Resolve a status value (`'critical'` or `'Critical'`); `undefined` if it isn't one. */
+/**
+ * Resolve a status value — `'critical'`, `'Critical'`, `'Fix in Progress'`, `'major-higher'` —
+ * to a status by camelCasing its words; `undefined` if it isn't one.
+ */
 export function toLwStatus(value: string): LwStatus | undefined {
-  const key = value.charAt(0).toLowerCase() + value.slice(1);
+  const [first = '', ...rest] = value.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  const key =
+    first.charAt(0).toLowerCase() +
+    first.slice(1) +
+    rest.map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join('');
   return key in componentsConfig.status ? (key as LwStatus) : undefined;
 }
 

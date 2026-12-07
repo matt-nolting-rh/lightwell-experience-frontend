@@ -2,7 +2,6 @@ import {
   Button,
   ClipboardCopy,
   ClipboardCopyVariant,
-  Content,
   Flex,
   FlexItem,
   Tab,
@@ -10,6 +9,7 @@ import {
   Tabs,
   TabTitleText,
 } from '@patternfly/react-core';
+import { LwContent } from 'kit/components/primitives';
 import { ExternalLinkAltIcon } from '@patternfly/react-icons';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { createRef, useEffect, useMemo, useState } from 'react';
@@ -26,9 +26,9 @@ const renderTabPanel = (tab: ConnectSnippetTab) => (
   <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
     {tab.snippets.map((snippet) => (
       <FlexItem key={snippet.label}>
-        <Content component='p' style={{ textAlign: 'left' }}>
+        <LwContent component='p' style={{ textAlign: 'left' }}>
           {snippet.label}
-        </Content>
+        </LwContent>
         <ClipboardCopy
           isReadOnly
           isCode
@@ -40,9 +40,9 @@ const renderTabPanel = (tab: ConnectSnippetTab) => (
           {snippet.code}
         </ClipboardCopy>
         {snippet.description && (
-          <Content component='small' className={spacing.mtSm} style={{ textAlign: 'left' }}>
+          <LwContent component='small' className={spacing.mtSm} style={{ textAlign: 'left' }}>
             {snippet.description}
-          </Content>
+          </LwContent>
         )}
       </FlexItem>
     ))}
@@ -89,10 +89,10 @@ const ConnectRepositoryContent = ({ repository }: ConnectRepositoryContentProps)
   return (
     <Flex direction={{ default: 'column' }} gap={{ default: 'gapLg' }}>
       <FlexItem>
-        <Content component='h4' className={spacing.mbSm}>
+        <LwContent component='h4' className={spacing.mbSm}>
           Authenticate build tools
-        </Content>
-        <Content component='p'>
+        </LwContent>
+        <LwContent component='p'>
           {'Create or access your '}
           <Button
             variant='link'
@@ -108,13 +108,13 @@ const ConnectRepositoryContent = ({ repository }: ConnectRepositoryContentProps)
             Lightwell service account
           </Button>
           .
-        </Content>
+        </LwContent>
       </FlexItem>
       <FlexItem>
-        <Content component='h4' className={spacing.mbSm}>
+        <LwContent component='h4' className={spacing.mbSm}>
           Connect to your build tool
-        </Content>
-        <Content component='p' className={spacing.mbMd}>
+        </LwContent>
+        <LwContent component='p' className={spacing.mbMd}>
           {'Insert your username and token into the configuration snippets. '}
           <Button
             variant='link'
@@ -128,7 +128,7 @@ const ConnectRepositoryContent = ({ repository }: ConnectRepositoryContentProps)
           >
             Learn more about Lightwell Network
           </Button>
-        </Content>
+        </LwContent>
         <Tabs
           activeKey={activeTabKey}
           onSelect={(_, eventKey) => setActiveTabKey(eventKey as string)}

@@ -1,4 +1,5 @@
-import { Content, Flex, FlexItem, PageSection } from '@patternfly/react-core';
+import { Flex, FlexItem, PageSection } from '@patternfly/react-core';
+import { LwContent } from 'kit/components/primitives';
 import { PageHeaderTitle } from '@redhat-cloud-services/frontend-components';
 import { ReactNode } from 'react';
 
@@ -50,9 +51,9 @@ const LightwellPageHeader = ({
           {/* Optional supporting description directly beneath the title row. */}
           {description != null &&
             (typeof description === 'string' ? (
-              <Content component='p' ouiaId={ouiaId}>
+              <LwContent component='p' ouiaId={ouiaId}>
                 {description}
-              </Content>
+              </LwContent>
             ) : (
               description
             ))}

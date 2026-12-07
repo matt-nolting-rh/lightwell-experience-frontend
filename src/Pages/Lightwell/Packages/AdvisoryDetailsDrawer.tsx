@@ -145,6 +145,7 @@ const AdvisoryDetailsDrawer = ({ children, preferredRecord }: AdvisoryDetailsDra
 
   return (
     <LwDrawer
+      panelScope='page'
       isExpanded={isDrawerExpanded}
       onPanelClose={closeDrawer}
       panelProps={{

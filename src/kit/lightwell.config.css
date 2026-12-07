@@ -13,22 +13,10 @@
 
   /* Floor for textual content width so flex items can wrap before crushing copy. */
   --lw-base-min-width: 38ch;
-  --lw-base-max-width: 52ch;
+  --lw-base-max-width: 62ch;
 
-  /*
-   * Match-status chromatic scale — Lens donut / MatchSummaryStats.
-   * Also aliased under stepIcon (exact / partial / none) for metrics stepper.
-   */
-  --lw-color--match-status--exact: var(--pf-t--global--border--color--nonstatus--green--default);
-  --lw-color--match-status--partial: var(--pf-t--global--border--color--nonstatus--yellow--default);
-  --lw-color--match-status--none: var(--pf-t--global--border--color--nonstatus--gray--default);
-
-  /* Step-icon stubs — distinct fills for call-site overrides (e.g. Beacon pipeline). */
-  --lw-color--step-icon--blue: var(--pf-t--global--border--color--nonstatus--blue--default);
-  --lw-color--step-icon--orange: var(--pf-t--global--border--color--nonstatus--orange--default);
-  --lw-color--step-icon--red: var(--pf-t--global--color--status--danger--default);
-  --lw-color--step-icon--purple: var(--pf-t--global--border--color--nonstatus--purple--default);
-  --lw-color--step-icon--teal: var(--pf-t--global--border--color--nonstatus--teal--default);
+  /* Status paint (match, partial level, pipeline, severity): the status registry in
+   * components.config.ts — PF tokens, so charts and PDFs resolve them too. */
 
   /* Unknown-ecosystem bar fallbacks (absorbed from Lens chartTheme purple tokens). */
   --lw-color--match-status-fallback--exact: var(--pf-v6-chart-color-purple-300);

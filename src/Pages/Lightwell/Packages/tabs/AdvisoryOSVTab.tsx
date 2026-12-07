@@ -4,8 +4,8 @@ import {
   DescriptionListDescription,
   DescriptionListGroup,
   DescriptionListTerm,
-  Title,
 } from '@patternfly/react-core';
+import { LwTitle } from 'kit/components/primitives';
 import { LinkIcon } from '@patternfly/react-icons';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
@@ -29,9 +29,9 @@ const AdvisoryOSVTab = ({ advisoryName, osv }: AdvisoryOSVTabProps) => {
 
   return (
     <div className={spacing.ptLg}>
-      <Title headingLevel='h3' size='lg' className={spacing.mbMd}>
+      <LwTitle headingLevel='h3' size='lg' className={spacing.mbMd}>
         File metadata
-      </Title>
+      </LwTitle>
       <DescriptionList isHorizontal isCompact className={spacing.mbLg}>
         <DescriptionListGroup>
           <DescriptionListTerm>Schema version</DescriptionListTerm>

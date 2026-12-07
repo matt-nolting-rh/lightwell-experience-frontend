@@ -5,15 +5,15 @@ import {
   DescriptionListTerm,
   Flex,
   Skeleton,
-  Title,
 } from '@patternfly/react-core';
+import { LwTitle } from 'kit/components/primitives';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 
 const AdvisoryDetailsSkeleton = ({ advisoryName }: { advisoryName?: string }) => (
   <div className={spacing.ptLg}>
-    <Title headingLevel='h3' size='lg' className={spacing.mbMd}>
+    <LwTitle headingLevel='h3' size='lg' className={spacing.mbMd}>
       Details
-    </Title>
+    </LwTitle>
     <DescriptionList isHorizontal isCompact className={spacing.mbLg}>
       <DescriptionListGroup>
         <DescriptionListTerm>Vulnerability ID</DescriptionListTerm>
@@ -41,9 +41,9 @@ const AdvisoryDetailsSkeleton = ({ advisoryName }: { advisoryName?: string }) =>
         </DescriptionListDescription>
       </DescriptionListGroup>
     </DescriptionList>
-    <Title headingLevel='h3' size='lg' className={spacing.mbMd}>
+    <LwTitle headingLevel='h3' size='lg' className={spacing.mbMd}>
       Summary
-    </Title>
+    </LwTitle>
     <Skeleton width='100%' className={spacing.mbSm} />
     <Skeleton width='95%' className={spacing.mbSm} />
     <Skeleton width='72%' />

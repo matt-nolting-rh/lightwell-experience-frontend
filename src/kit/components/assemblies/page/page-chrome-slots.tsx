@@ -1,10 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
 
-import { Content } from '@patternfly/react-core';
-
 import { mergeClassNames } from 'kit/components/components.config';
+import { LwContent } from 'kit/components/primitives/content/content';
 import { LwIcon } from 'kit/components/primitives/icon/icon';
-import { LwTitle } from 'kit/components/primitives/title/title';
+import { LwTitle, type LwTitleProps } from 'kit/components/primitives/title/title';
 import './page-chrome-slots.css';
 
 /** Page-title companion icon size — owned here, not on the `LwIcon` primitive. */
@@ -12,6 +11,11 @@ const PAGE_TITLE_ICON_SIZE = '2xl' as const;
 
 export type PageTitleStackProps = {
   title?: ReactNode;
+  /**
+   * Heading level for a string `title` — `h1` for the page title, `h2` / `h3` for a
+   * section heading inside the chrome. Size follows `componentsConfig.title.sizes`.
+   */
+  headingLevel?: LwTitleProps['headingLevel'];
   description?: ReactNode;
   /**
    * Icon content for the title row — wrapped in `LwIcon` (`size` from page assembly)
@@ -37,13 +41,14 @@ export type PageTitleStackProps = {
  * Shared title + description stack for LwPageHeader.
  * Page-family internal — also exported from the assemblies barrel for composition.
  *
- * String title → `LwTitle` (config-sized h1); optional `icon` → `LwIcon` before it,
- * optional `titleAction` after it; optional `labels` → appended last.
- * String description → `Content` paragraph.
+ * String title → `LwTitle` (config-sized, `headingLevel` default h1); optional `icon` →
+ * `LwIcon` before it, optional `titleAction` after it; optional `labels` → appended last.
+ * String description → `LwContent` paragraph.
  * Non-string nodes render as-is (caller owns heading / copy structure).
  */
 export function PageTitleStack({
   title,
+  headingLevel = 'h1',
   description,
   icon,
   titleAction,
@@ -55,7 +60,7 @@ export function PageTitleStack({
   if (title != null) {
     if (typeof title === 'string') {
       const heading = (
-        <LwTitle headingLevel='h1' ouiaId={ouiaId}>
+        <LwTitle headingLevel={headingLevel} ouiaId={ouiaId}>
           {title}
         </LwTitle>
       );
@@ -87,9 +92,9 @@ export function PageTitleStack({
       {titleNode}
       {description != null ? (
         typeof description === 'string' ? (
-          <Content component='p' ouiaId={ouiaId}>
+          <LwContent component='p' ouiaId={ouiaId}>
             {description}
-          </Content>
+          </LwContent>
         ) : (
           description
         )
@@ -100,6 +105,12 @@ export function PageTitleStack({
 
 export type PageChromeSlotProps = {
   children?: ReactNode;
+  /**
+   * Explicit slot sizing — overrides the sibling-order defaults.
+   * `fit`: content width (e.g. a donut chart). `fill`: takes the remaining row width
+   * and stretches its children.
+   */
+  size?: 'fit' | 'fill';
   className?: string;
   style?: CSSProperties;
 };
@@ -108,9 +119,16 @@ export type PageChromeSlotProps = {
  * One chrome column inside `PageChromeSlots`.
  * Owns `.lw-c-page-header-chrome-slot` — callers compose N of these as children.
  */
-export function PageChromeSlot({ children, className, style }: PageChromeSlotProps) {
+export function PageChromeSlot({ children, size, className, style }: PageChromeSlotProps) {
   return (
-    <div className={mergeClassNames('lw-c-page-header-chrome-slot', className)} style={style}>
+    <div
+      className={mergeClassNames(
+        'lw-c-page-header-chrome-slot',
+        size ? `lw-m-${size}` : undefined,
+        className,
+      )}
+      style={style}
+    >
       {children}
     </div>
   );

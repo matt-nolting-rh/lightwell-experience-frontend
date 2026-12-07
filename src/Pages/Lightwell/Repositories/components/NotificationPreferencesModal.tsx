@@ -1,12 +1,4 @@
-import {
-  Button,
-  Flex,
-  ModalBody,
-  ModalFooter,
-  ModalHeader,
-  ModalVariant,
-  Spinner,
-} from '@patternfly/react-core';
+import { Button, Flex, Spinner } from '@patternfly/react-core';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 import { isEqual } from 'lodash';
 import React, { cloneElement, ReactElement, useEffect, useState } from 'react';
@@ -93,21 +85,13 @@ const NotificationPreferencesModal = ({ children }: NotificationPreferencesModal
     <>
       {trigger}
       <LwModal
-        variant={ModalVariant.medium}
-        position='top'
         isOpen={isOpen}
         onClose={closeModal}
-        aria-labelledby='lightwell-notification-preferences-modal-title'
         ouiaId='lightwell-notification-preferences-modal'
-      >
-        <ModalHeader
-          title='Notification preferences'
-          description='Receive email alerts when vulnerability fixes are available for packages across all connected repositories.'
-          labelId='lightwell-notification-preferences-modal-title'
-        />
-
-        <ModalBody>
-          {showLoading ? (
+        hasHeader='Notification preferences'
+        hasDescription='Receive email alerts when vulnerability fixes are available for packages across all connected repositories.'
+        hasBody={
+          showLoading ? (
             <Flex justifyContent={{ default: 'justifyContentCenter' }} className={spacing.pXl}>
               <Spinner aria-label='Loading notification preferences' />
             </Flex>
@@ -117,33 +101,34 @@ const NotificationPreferencesModal = ({ children }: NotificationPreferencesModal
               onPreferencesChange={setPreferences}
               isReadOnly={isPending || isDemo}
             />
-          ) : null}
-        </ModalBody>
-
-        <ModalFooter>
-          <Button
-            key='save'
-            variant='primary'
-            aria-label='Save'
-            ouiaId='lightwell-notification-preferences-save-button'
-            onClick={handleSave}
-            isDisabled={!canSave}
-            isLoading={isPending}
-          >
-            Save
-          </Button>
-          <Button
-            key='cancel'
-            variant='link'
-            aria-label='Cancel'
-            ouiaId='lightwell-notification-preferences-cancel-button'
-            onClick={closeModal}
-            isDisabled={isPending}
-          >
-            Cancel
-          </Button>
-        </ModalFooter>
-      </LwModal>
+          ) : null
+        }
+        hasFooter={
+          <>
+            <Button
+              key='save'
+              variant='primary'
+              aria-label='Save'
+              ouiaId='lightwell-notification-preferences-save-button'
+              onClick={handleSave}
+              isDisabled={!canSave}
+              isLoading={isPending}
+            >
+              Save
+            </Button>
+            <Button
+              key='cancel'
+              variant='link'
+              aria-label='Cancel'
+              ouiaId='lightwell-notification-preferences-cancel-button'
+              onClick={closeModal}
+              isDisabled={isPending}
+            >
+              Cancel
+            </Button>
+          </>
+        }
+      />
     </>
   );
 };

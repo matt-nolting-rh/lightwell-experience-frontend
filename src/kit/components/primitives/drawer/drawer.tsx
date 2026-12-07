@@ -32,72 +32,70 @@ import {
   type LwBreakpointKey,
 } from 'kit/components/components.config';
 import { useLwBreakpoint } from 'kit/hooks/useLwBreakpoint';
+import {
+  LwDescriptionList,
+  type LwDescriptionListItem,
+} from '../description-list/description-list';
+import { LwTitle } from '../title/title';
 import { useLwDrawerOverlay } from './useLwDrawerOverlay';
 import './drawer.css';
 
-/** Responsive drawer behavior — breakpoint-driven panel mode.
- * Breakpoint values come from `lwBreakpoints` in `components.config.ts`. */
+/** Where a panel may sit inline. Breakpoints come from `lwBreakpoints` in `components.config.ts`. */
 export type LwDrawerResponsiveConfig = {
-  /** Panel becomes inline (push content) at and above this breakpoint.
-   * Below it, the panel overlays — PF's overlay mode floats over content
-   * rather than squeezing it, so it works at any viewport width down to
-   * phone-narrow; there's no width below which the panel can't render.
-   * Default: `'2xl'`. */
+  /** At and above this breakpoint the panel sits inline beside `children` (pushes
+   * content). Below it, the panel overlays (see `panelScope`). Default: `'2xl'`. */
   inline?: LwBreakpointKey;
 };
 
+/** What the panel is for — picks its standard size from `drawerPanel` in `components.config.ts`. */
+export type LwDrawerPanelRole = 'detail' | 'filter';
+
+/** A panel scoped to the page — the page overlay. Unset, the panel stays with its content. */
+export type LwDrawerPanelScope = 'page';
+
 type LwDrawerOwnedProps = {
-  /**
-   * Overlay the page (default). PF viewport drawer: a `Backdrop` and an `isViewport`
-   * `Drawer` as siblings, portaled to a node in the page's scroll container (PF places the viewport drawer
-   * after `Page`; the portal gets it there from inside a page, clear of ancestors whose
-   * transform / filter would trap `position: fixed`). `children` render in place with
-   * no drawer around them. Escape, the close button, and a click on the page behind call `onPanelClose`; the wheel passes through to the page. Pass `false` for an in-place drawer — the panel
-   * shares a `Drawer` with `children` (inline or PF overlay, see `responsive`).
-   */
-  overlay?: boolean;
-  /** Content for the drawer panel body (e.g. filter form, detail view). */
-  panelContent: ReactNode;
-  /** Optional content in the drawer panel head (e.g. title, subtitle).
-   * When provided (or `onPanelClose` is set), renders a `DrawerHead`. With `overlay`,
-   * the head always renders: it is the dialog's label and initial focus target. */
+  /** `'page'`: when it overlays, the panel covers the page (viewport, backdrop, modal).
+   * Unset: PF's in-place drawer — it overlays only its own `children`. */
+  panelScope?: LwDrawerPanelScope;
+  /** Panel role: `'detail'` (default) or `'filter'`. Sizes key on it, not on mode. */
+  panelRole?: LwDrawerPanelRole;
+  /** Slot: the record's details — an `LwDescriptionList` in the first body section. */
+  panelDetails?: LwDescriptionListItem[];
+  /** Panel body content (e.g. filter form, a table), in a body section after `panelDetails`. */
+  panelContent?: ReactNode;
+  /** Slot: panel heading — an h2 `LwTitle` in the `DrawerHead`. As a page overlay, the head
+   * always renders: it is the dialog's label and initial focus target. */
+  panelTitle?: ReactNode;
+  /** Slot: labels after the heading (e.g. `LwLabel` status), wrapping beside it. */
+  panelLabels?: ReactNode;
+  /** Passthrough: custom head content. Wins over `panelTitle` / `panelLabels`. */
   panelHead?: ReactNode;
   /** Optional PF `DrawerPanelDescription` between the head and the body. */
   panelDescription?: ReactNode;
-  /** Optional actions region pinned to the bottom of the panel, below the body. */
+  /** Actions pinned to the bottom of the panel (e.g. `LwButton`s), laid out as a row at the end. */
   panelFooter?: ReactNode;
-  /** Screen-reader dialog label used with `overlay` when there is no `panelHead`.
+  /** Screen-reader dialog label for the page overlay when there is no title or head.
    * Default: `'Details'`. */
   panelLabel?: string;
   /** Close handler — renders `DrawerCloseButton` in `DrawerHead` when provided. */
   onPanelClose?: () => void;
   /** Aria label for the close button. Default: `'Close drawer panel'` (PF default). */
   panelCloseAriaLabel?: string;
-  /** PF `DrawerPanelContent` passthrough. Defaults (glass, resizable, sizes) come per mode
-   * from `drawerPanel` in `components.config.ts`; overriding them breaks the standard
-   * Lightwell drawer, so pass domain props (`id`, `resizeAriaLabel`) only.
-   * With `overlay`, `focusTrap` defaults to enabled, focusing and labelled by the head;
+  /** PF `DrawerPanelContent` passthrough. Defaults (glass, resizable, sizes) come per
+   * `panelRole` from `drawerPanel` in `components.config.ts`; overriding them breaks the
+   * standard Lightwell drawer, so pass domain props (`id`, `resizeAriaLabel`) only.
+   * As a page overlay, `focusTrap` defaults to enabled, focusing and labelled by the head;
    * fields passed here override those defaults. */
   panelProps?: Omit<DrawerPanelContentProps, 'children'>;
-  /** Main content — rendered inside `DrawerContentBody`. */
+  /** Main content: as-is beside the page overlay; otherwise in `DrawerContentBody`. */
   children?: ReactNode;
-  /**
-   * Responsive drawer behavior (in-place drawers only — ignored when `overlay`). When set,
-   * the primitive reads the current
-   * viewport breakpoint and automatically:
-   *   - **Overlays** below `responsive.inline` (default `'2xl'`)
-   *   - Goes **inline** at and above `responsive.inline`
-   *
-   * The panel is reachable at every viewport width — there's no breakpoint
-   * where it's hidden or forced closed. `isExpanded` from the call site is
-   * always respected. `isInline` from the call site is overridden when
-   * responsive is active.
-   */
+  /** Let the panel sit inline at wide viewports (see `LwDrawerResponsiveConfig`). Without
+   * it the panel always overlays. `isExpanded` from the call site is always respected. */
   responsive?: LwDrawerResponsiveConfig;
 };
 
-/** Owned slots + PF `Drawer` passthrough (isExpanded, isInline, isPill, position, etc.). */
-export type LwDrawerProps = LwDrawerOwnedProps & Omit<DrawerProps, 'children'>;
+/** Owned slots + PF `Drawer` passthrough (isExpanded, isPill, position, etc.). Mode is owned. */
+export type LwDrawerProps = LwDrawerOwnedProps & Omit<DrawerProps, 'children' | 'isInline'>;
 
 /**
  * Kit **primitive** — configured PF `Drawer`.
@@ -108,24 +106,34 @@ export type LwDrawerProps = LwDrawerOwnedProps & Omit<DrawerProps, 'children'>;
  *
  * Defaults (config cascade, `components.config.ts`):
  *   - `drawer` → `isPill`
- *   - `drawerPanel.overlay` / `drawerPanel.inPlace` → glass, resizable, sizes
+ *   - `drawerPanel.detail` / `drawerPanel.filter` (by `panelRole`) → glass, resizable, sizes
  *   - circle close button (`isCircle`)
  *
- * Modes:
- *   - `overlay` (default) → PF viewport drawer + sibling `Backdrop`, portaled into the page's scroll container.
- *     Modal: the rest of `body` is `inert` while open, the panel traps focus (starting
- *     on the head), and focus returns to the trigger once the panel is gone.
- *   - `overlay={false}` → in-place drawer; `responsive` → viewport-driven overlay / inline
+ * Overlay scope (`panelScope`) — what a panel covers when it does not sit inline:
+ *   - unset → PF's in-place drawer: the panel overlays its own `children` (e.g. the
+ *     `LwDataView` filter panel over its table, inside the card). No portal, no backdrop.
+ *   - `'page'` → the page overlay: PF viewport drawer + sibling `Backdrop`, portaled to a node in the page's scroll
+ *     container (clear of ancestors whose transform / filter would trap `position: fixed`).
+ *     Modal: the rest of `body` is `inert` while open, the panel traps focus (starting on
+ *     the head), and focus returns to the trigger once the panel is gone. Escape, the close
+ *     button, and a click on the page behind call `onPanelClose`; the wheel reaches the page.
+ *   - `responsive` decides when the panel sits inline instead (at and above
+ *     `responsive.inline`), for either scope: the panel shares an in-place `Drawer` with
+ *     `children`.
  *
  * Composition:
- *   - `children` → main content (`DrawerContentBody` in place; as-is with `overlay`)
+ *   - `children` → main content (as-is beside the page overlay; `DrawerContentBody` otherwise)
+ *   - `panelDetails` → `LwDescriptionList` in its own `DrawerPanelBody` (PF spaces the sections)
  *   - `panelContent` → panel body (`DrawerPanelBody`)
- *   - `panelHead` / `onPanelClose` → panel header (`DrawerHead` + `DrawerCloseButton`)
+ *   - `panelTitle` + `panelLabels` (or `panelHead` passthrough) / `onPanelClose` → panel
+ *     header (`DrawerHead` + `DrawerCloseButton`)
  *   - `panelDescription` → `DrawerPanelDescription` under the head
- *   - `panelFooter` → actions pinned to the bottom of the panel
- *   - `responsive` → viewport-driven overlay / inline
+ *   - `panelFooter` → actions row pinned to the bottom of the panel
  */
 const noop = () => undefined;
+
+/** Panel heading size — owned here, like the page title's icon size. */
+const DRAWER_TITLE_SIZE = 'lg' as const;
 
 /** `useId` output (`:r1:`) is not a valid bare CSS selector; PF resolves
  * `elementToFocusOnExpand` strings with `querySelector`. */
@@ -194,7 +202,8 @@ function useOverlayModality(
     // No focused trigger (Safari / Firefox don't focus a clicked button): start from the
     // page content under the viewport center instead.
     getScrollContainer(
-      trigger.current ?? document.elementFromPoint(innerWidth / 2, innerHeight / 2),
+      // `elementFromPoint` is absent outside a laid-out page (jsdom) → `document.body`.
+      trigger.current ?? document.elementFromPoint?.(innerWidth / 2, innerHeight / 2) ?? null,
     ).appendChild(portalNode);
 
     const madeInert: HTMLElement[] = [];
@@ -239,10 +248,14 @@ function useOverlayModality(
 }
 
 export function LwDrawer({
-  overlay = true,
+  panelScope,
+  panelRole = 'detail',
   panelContent,
+  panelTitle,
+  panelLabels,
   panelHead,
   panelDescription,
+  panelDetails,
   panelFooter,
   panelLabel = 'Details',
   onPanelClose,
@@ -252,17 +265,18 @@ export function LwDrawer({
   className,
   responsive,
   isExpanded,
-  isInline,
   onTransitionEnd,
   ...rest
 }: LwDrawerProps) {
   const bp = useLwBreakpoint();
+  const inline = Boolean(responsive && isBreakpointAtLeast(bp, responsive.inline ?? '2xl'));
+  const pageOverlay = panelScope === 'page' && !inline;
   const overlayState = useLwDrawerOverlay({
-    isExpanded: overlay && Boolean(isExpanded),
+    isExpanded: pageOverlay && Boolean(isExpanded),
     onClose: onPanelClose ?? noop,
   });
   const portalNode = useOverlayModality(
-    overlay,
+    pageOverlay,
     Boolean(isExpanded),
     overlayState.isOverlayMounted,
     onPanelClose ?? noop,
@@ -271,32 +285,40 @@ export function LwDrawer({
 
   // Overlay: keep the last open panel on screen while it slides out, so callers can
   // clear their selection on close without the panel emptying mid-transition.
-  const openPanel = { panelHead, panelDescription, panelContent, panelFooter };
+  const builtHead =
+    panelHead ??
+    (panelTitle != null ? (
+      <div className='lw-c-drawer__title'>
+        <LwTitle headingLevel='h2' size={DRAWER_TITLE_SIZE}>
+          {panelTitle}
+        </LwTitle>
+        {panelLabels}
+      </div>
+    ) : null);
+  const openPanel = {
+    panelHead: builtHead,
+    panelDescription,
+    panelDetails,
+    panelContent,
+    panelFooter,
+  };
   const lastOpenPanel = useRef(openPanel);
   if (isExpanded) {
     lastOpenPanel.current = openPanel;
   }
-  const shownPanel = overlay && !isExpanded ? lastOpenPanel.current : openPanel;
-
-  const effectiveExpanded = isExpanded;
-  let effectiveInline = isInline;
-
-  if (responsive) {
-    const inlineAt = responsive.inline ?? '2xl';
-    effectiveInline = isBreakpointAtLeast(bp, inlineAt);
-  }
+  const shownPanel = pageOverlay && !isExpanded ? lastOpenPanel.current : openPanel;
 
   const drawerProps = mergeComponentProps(getLwDrawerDefaults(), {
     ...rest,
-    isExpanded: overlay ? overlayState.isOverlayExpanded : effectiveExpanded,
-    isInline: overlay ? false : effectiveInline,
+    isExpanded: pageOverlay ? overlayState.isOverlayExpanded : isExpanded,
+    isInline: inline,
     className: mergeClassNames('lw-c-drawer', className),
   });
 
   const headNode =
-    overlay || shownPanel.panelHead != null || onPanelClose ? (
+    pageOverlay || shownPanel.panelHead != null || onPanelClose ? (
       <DrawerHead>
-        {overlay ? (
+        {pageOverlay ? (
           // Dialog label + initial focus target (focusable, not in the tab order).
           <div id={headId} tabIndex={-1}>
             {shownPanel.panelHead ?? <span className='pf-v6-screen-reader'>{panelLabel}</span>}
@@ -318,7 +340,7 @@ export function LwDrawer({
     ) : null;
 
   const { focusTrap: callSiteFocusTrap, ...restPanelProps } = panelProps ?? {};
-  const focusTrap = overlay
+  const focusTrap = pageOverlay
     ? {
         enabled: true,
         elementToFocusOnExpand: `#${headId}`,
@@ -329,7 +351,7 @@ export function LwDrawer({
 
   const panel = (
     <DrawerPanelContent
-      {...mergeComponentProps(getLwDrawerPanelDefaults(overlay ? 'overlay' : 'inPlace'), {
+      {...mergeComponentProps(getLwDrawerPanelDefaults(panelRole), {
         ...restPanelProps,
         focusTrap,
       })}
@@ -338,14 +360,21 @@ export function LwDrawer({
       {shownPanel.panelDescription != null ? (
         <DrawerPanelDescription>{shownPanel.panelDescription}</DrawerPanelDescription>
       ) : null}
-      <DrawerPanelBody>{shownPanel.panelContent}</DrawerPanelBody>
+      {shownPanel.panelDetails?.length ? (
+        <DrawerPanelBody>
+          <LwDescriptionList items={shownPanel.panelDetails} />
+        </DrawerPanelBody>
+      ) : null}
+      {shownPanel.panelContent != null ? (
+        <DrawerPanelBody>{shownPanel.panelContent}</DrawerPanelBody>
+      ) : null}
       {shownPanel.panelFooter != null ? (
         <div className='lw-c-drawer__footer'>{shownPanel.panelFooter}</div>
       ) : null}
     </DrawerPanelContent>
   );
 
-  if (overlay) {
+  if (pageOverlay) {
     const handleTransitionEnd = (event: TransitionEvent<HTMLDivElement>) => {
       overlayState.onOverlayTransitionEnd(event);
       onTransitionEnd?.(event);

@@ -1,13 +1,5 @@
-import {
-  Alert,
-  Button,
-  Divider,
-  Flex,
-  FlexItem,
-  Icon,
-  Spinner,
-  Title,
-} from '@patternfly/react-core';
+import { Alert, Button, Divider, Flex, FlexItem, Icon, Spinner } from '@patternfly/react-core';
+import { LwTitle } from 'kit/components/primitives';
 import { CheckCircleIcon, ExclamationCircleIcon } from '@patternfly/react-icons';
 import spacing from '@patternfly/react-styles/css/utilities/Spacing/spacing';
 
@@ -81,9 +73,9 @@ const AnalysisProgress = ({ step, reportUUID, processError, onRetry }: AnalysisP
       alignItems={{ default: 'alignItemsCenter' }}
     >
       <FlexItem>
-        <Title headingLevel='h3' size='md'>
+        <LwTitle headingLevel='h3' size='md'>
           {processError ? 'Analysis failed' : 'Analyzing your manifest...'}
-        </Title>
+        </LwTitle>
       </FlexItem>
       <FlexItem>
         <Flex

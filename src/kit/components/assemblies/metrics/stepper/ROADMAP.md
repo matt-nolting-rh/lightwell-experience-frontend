@@ -80,12 +80,11 @@ Open at implement:
 | S2    | Hydrated values + left→right hydrate reveal + reduced-motion    | Tests + visual                                                   |
 | S3    | Color wiring to root match-status / future pipeline map         | Tokens only from kit config                                      |
 | S4    | Export from assemblies barrel; demo/build surface only          | Plug-and-play; still no Beacon delete                            |
-| S5    | Beacon **replace** `PipelineView` → `LwMetricsStepper`          | Product mounts stepper; `PipelineView.tsx` kept until callers go |
+| S5    | Beacon **replace** `PipelineView` → `LwMetricsStepper`          | Done; `PipelineView.tsx` deleted (no callers)                     |
 
 **Progress:** S0–S3 + barrel export done. Beacon hosts via `LwPageHeader hero`
-children + `PageChromeSlots` with hydrated pipeline steps, per-status
-`stepIcon` colors and `isCenterAligned={false}`. `PipelineView` is no longer
-mounted from Beacon (component file retained).
+children + `PageChromeSlots` with hydrated pipeline steps; each step's icon,
+label and paint come from its status in the kit registry. `PipelineView` is deleted.
 
 ---
 

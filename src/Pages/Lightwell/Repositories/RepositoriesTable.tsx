@@ -1,5 +1,4 @@
 import {
-  Content,
   DescriptionList,
   DescriptionListDescription,
   DescriptionListGroup,
@@ -77,7 +76,7 @@ import {
   PageChromeSlots,
   PageTitleStack,
 } from 'kit/components/assemblies';
-import { LwButton, LwCard, LwLabel } from 'kit/components/primitives';
+import { LwButton, LwCard, LwContent, LwLabel } from 'kit/components/primitives';
 import { useLightwellNotificationPrefs } from './hooks/useLightwellNotificationPrefs';
 import {
   mapSeveritiesToApi,
@@ -377,9 +376,9 @@ const RepositoriesTable = () => {
                                   ) : null}
                                 </Flex>
                                 <FlexItem>
-                                  <Content component='small'>
+                                  <LwContent component='small'>
                                     {getRepositoryDescription(content_type, security_level)}
-                                  </Content>
+                                  </LwContent>
                                 </FlexItem>
                                 <FlexItem>
                                   <ConnectRepositoryModal

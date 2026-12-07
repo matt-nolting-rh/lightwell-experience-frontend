@@ -26,6 +26,11 @@ export type LwDataViewSearchProps = {
   onClear?: () => void;
   placeholder?: string;
   ariaLabel?: string;
+  /**
+   * In `LwDataView`: typed text shorter than this (trimmed) is applied as `''` — for
+   * APIs that ignore very short searches. The box keeps what was typed.
+   */
+  minLength?: number;
 };
 
 /** Pagination props — toolbar owns Pagination rendering. Consumer passes data.

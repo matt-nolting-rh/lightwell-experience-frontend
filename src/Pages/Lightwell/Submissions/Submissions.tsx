@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRemoteHook } from '@scalprum/react-core';
 import { useFlag } from '@unleash/proxy-client-react';
-import { Bullseye, CardBody, Content, PageSection, Spinner } from '@patternfly/react-core';
+import { Bullseye, CardBody, PageSection, Spinner } from '@patternfly/react-core';
 import HelpIcon from '@patternfly/react-icons/dist/esm/icons/help-icon';
 import ExclamationTriangleIcon from '@patternfly/react-icons/dist/esm/icons/exclamation-triangle-icon';
 
@@ -13,7 +13,7 @@ import {
   PageChromeSlots,
   PageTitleStack,
 } from 'kit/components/assemblies';
-import { LwButton, LwCard, LwPopover } from 'kit/components/primitives';
+import { LwButton, LwCard, LwContent, LwPopover } from 'kit/components/primitives';
 import { useAppContext } from 'middleware/AppContext';
 import { isFeatureOn } from 'services/Features/FeatureApi';
 import { CLEARINGHOUSE_SUBMISSIONS_KEY } from 'services/Lightwell/ClearinghouseQueries';
@@ -37,14 +37,14 @@ const SubmissionsHelpPopover = () => (
   <LwPopover
     hasHeader='Vulnerability report intake'
     hasBody={
-      <Content>
+      <LwContent>
         <p>
           Upload a single findings report that follows the shared JSON / OpenAPI intake contract, or
           a CSV file whose header row uses the same field names (one vulnerability per row). The
           report is stored under its original filename.
         </p>
         <p>You can attach reproducer files to the submission after it is created.</p>
-      </Content>
+      </LwContent>
     }
     hasTrigger={
       <LwButton isCircle variant='plain' aria-label='Submissions help'>
@@ -125,7 +125,7 @@ const Submissions = () => {
                 fileError={fileError}
                 onDropAccepted={onDropAccepted}
                 footer={
-                  <Content
+                  <LwContent
                     component='small'
                     style={{
                       display: 'flex',
@@ -136,7 +136,7 @@ const Submissions = () => {
                   >
                     <ExclamationTriangleIcon />
                     All submitted files are saved for up to 90 days.
-                  </Content>
+                  </LwContent>
                 }
               />
             ) : null}

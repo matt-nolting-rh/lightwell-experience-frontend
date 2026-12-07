@@ -26,11 +26,16 @@
   pointer-events: none;
 }
 
-/* `panelFooter`: actions pinned to the bottom of the panel. The panel main is the
- * scroll container, so the footer sticks to its bottom edge while the body scrolls,
- * and sits at the bottom when the body is short. Opaque so body content does not
- * show through the glass panel behind it. */
+/* `panelFooter`: an actions row pinned to the bottom of the panel, at the end. The panel
+ * main is the scroll container, so the footer sticks to its bottom edge while the body
+ * scrolls, and sits at the bottom when the body is short. Opaque so body content does
+ * not show through the glass panel behind it. */
 .lw-c-drawer__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
   position: sticky;
   inset-block-end: 0;
   margin-block-start: auto;
@@ -38,4 +43,14 @@
   border-block-start: var(--pf-t--global--border--width--divider--default) solid
     var(--pf-t--global--border--color--default);
   background-color: var(--pf-t--global--background--color--primary--default);
+}
+
+/* Built head: heading + labels wrap together; long names break anywhere. */
+.lw-c-drawer__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

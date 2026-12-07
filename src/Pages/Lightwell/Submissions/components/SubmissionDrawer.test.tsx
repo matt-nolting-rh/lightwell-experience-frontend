@@ -7,7 +7,10 @@ import SubmissionDrawer from './SubmissionDrawer';
 
 jest.mock('./SubmissionDetails', () => ({
   __esModule: true,
-  default: ({ uuid }: { uuid: string }) => <div>Detail for {uuid}</div>,
+  useSubmissionDetailsView: ({ uuid }: { uuid: string }) => ({
+    body: uuid ? <div>Detail for {uuid}</div> : null,
+    footer: null,
+  }),
 }));
 
 const renderDrawer = (route = '/') =>

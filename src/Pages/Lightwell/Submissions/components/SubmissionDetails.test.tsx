@@ -1,24 +1,48 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import SubmissionDetails from './SubmissionDetails';
+import { useSubmissionDetailsView, type SubmissionDetailsProps } from './SubmissionDetails';
+
+// The drawer renders the view's body and footer; render both together here.
+const SubmissionDetails = (props: SubmissionDetailsProps) => {
+  const { body, footer } = useSubmissionDetailsView(props);
+  return (
+    <>
+      {body}
+      {footer}
+    </>
+  );
+};
 import { useSubmissionDetail } from '../hooks/useSubmissionDetail';
 
 jest.mock('../hooks/useSubmissionDetail');
-jest.mock('./SubmissionPackagesTable', () => ({
-  __esModule: true,
-  default: ({
-    ecosystems,
-    initialValidity,
-  }: {
-    ecosystems: string[];
-    initialValidity?: string[];
-  }) => (
-    <div data-ouia-component-id='packages-table' data-validity={initialValidity?.join(',') ?? ''}>
-      {ecosystems.join(',')}
-    </div>
-  ),
+const mockShowInvalid = jest.fn();
+const mockPackagesTable = jest.fn();
+jest.mock('../hooks/useSubmissionPackagesTable', () => ({
+  useSubmissionPackagesTable: (...args: unknown[]) => {
+    mockPackagesTable(...args);
+    return {
+      filterGroups: [],
+      filterValues: {},
+      onFilterChange: jest.fn(),
+      showInvalid: mockShowInvalid,
+      pagination: { itemCount: 0, page: 1, perPage: 10, onSetPage: jest.fn() },
+      packages: [
+        {
+          packageurl: 'pkg:npm/lodash@4',
+          ecosystem: 'npm',
+          name: 'lodash',
+          version: '4',
+          valid_purl: true,
+        },
+      ],
+      isLoading: false,
+      isPlaceholderData: false,
+      isError: false,
+    };
+  },
 }));
+const packagesTable = () => screen.queryByRole('grid', { name: 'Submission packages table' });
 jest.mock('./SubmissionEcosystemChart', () => ({
   __esModule: true,
   default: () => <div data-ouia-component-id='ecosystem-chart' />,
@@ -510,7 +534,9 @@ describe('SubmissionDetails packages', () => {
       'false',
     );
     expect(screen.getByText('repro.jpg')).toBeInTheDocument();
-    expect(screen.queryByTestId('packages-table')).not.toBeInTheDocument();
+    expect(packagesTable()).not.toBeInTheDocument();
+    // The package request waits until the Packages tab is open.
+    expect(mockPackagesTable).toHaveBeenLastCalledWith('sub-1', ['Java', 'Unknown'], false);
   });
 
   it('switches to the Packages tab and reports the change', async () => {
@@ -523,7 +549,8 @@ describe('SubmissionDetails packages', () => {
 
     expect(onTabChange).toHaveBeenCalledWith('packages');
     expect(screen.getByTestId('ecosystem-chart')).toBeInTheDocument();
-    expect(screen.getByTestId('packages-table')).toHaveTextContent('Java,Unknown');
+    expect(packagesTable()).toBeInTheDocument();
+    expect(mockPackagesTable).toHaveBeenLastCalledWith('sub-1', ['Java', 'Unknown'], true);
   });
 
   it('honours a controlled active tab', () => {
@@ -534,7 +561,7 @@ describe('SubmissionDetails packages', () => {
       'aria-selected',
       'true',
     );
-    expect(screen.getByTestId('packages-table')).toBeInTheDocument();
+    expect(packagesTable()).toBeInTheDocument();
   });
 
   it('shows no tabs or summary for submissions without a package summary', () => {
@@ -622,6 +649,7 @@ describe('SubmissionDetails resend', () => {
     await user.click(within(alert()).getByRole('button', { name: 'View invalid packages' }));
 
     expect(onTabChange).toHaveBeenCalledWith('packages');
-    expect(screen.getByTestId('packages-table')).toHaveAttribute('data-validity', 'invalid');
+    expect(mockShowInvalid).toHaveBeenCalled();
+    expect(packagesTable()).toBeInTheDocument();
   });
 });

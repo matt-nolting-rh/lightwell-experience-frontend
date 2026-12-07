@@ -1,4 +1,5 @@
-import { Button, Content, ContentVariants, List, ListItem, Popover } from '@patternfly/react-core';
+import { Button, ContentVariants, List, ListItem, Popover } from '@patternfly/react-core';
+import { LwContent } from 'kit/components/primitives';
 import { OutlinedQuestionCircleIcon } from '@patternfly/react-icons';
 
 const ManifestFormatPopover = ({ label }: { label?: string }) => (
@@ -7,16 +8,16 @@ const ManifestFormatPopover = ({ label }: { label?: string }) => (
     maxWidth='60rem'
     position='right'
     bodyContent={
-      <Content>
-        <Content component='h6'>What should my manifest contain?</Content>
-        <Content component={ContentVariants.p}>
+      <LwContent>
+        <LwContent component='h6'>What should my manifest contain?</LwContent>
+        <LwContent component={ContentVariants.p}>
           CSV, CycloneDX, and SPDX must include a Package URL (PURL) so that packages can be
           identified.
-        </Content>
-        <Content component={ContentVariants.p}>
+        </LwContent>
+        <LwContent component={ContentVariants.p}>
           The PURL format is <code>pkg:ecosystem/group/name@version</code>, for example{' '}
           <code>pkg:maven/org.springframework/spring-core@5.3.20</code>.
-        </Content>
+        </LwContent>
         <List>
           <ListItem>
             A <strong>CSV</strong> file requires a <code>packageurl</code> column.
@@ -54,12 +55,12 @@ const ManifestFormatPopover = ({ label }: { label?: string }) => (
             pinned version with <code>==</code> or <code>===</code>.
           </ListItem>
         </List>
-        <Content component='h6'>What is the maximum manifest size?</Content>
-        <Content component={ContentVariants.p}>
+        <LwContent component='h6'>What is the maximum manifest size?</LwContent>
+        <LwContent component={ContentVariants.p}>
           Maximum upload size is 15 MB per file. For <code>.pom</code> and <code>.xml</code> files,
           the limit is 10 MB.
-        </Content>
-      </Content>
+        </LwContent>
+      </LwContent>
     }
   >
     <Button

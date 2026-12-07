@@ -1,3 +1,4 @@
+import { getLwStatus } from 'kit/components/components.config';
 import { lightwellConfig } from 'kit/lightwell.config';
 import { BEACON_WORKFLOW, type Severity, type Status, type Vulnerability } from './types';
 
@@ -17,19 +18,9 @@ export const ON_HOLD_STATUS: Status = BEACON_WORKFLOW.onHold;
 /** All filter-panel statuses: pipeline stages + the on-hold and unremediated terminal states. */
 export const FILTER_STATUSES: Status[] = [...STATUSES, ON_HOLD_STATUS, UNREMEDIATED_STATUS];
 
+/** Display label for a Beacon status — the kit status registry owns it. */
 export function statusLabel(status: string): string {
-  switch (status) {
-    case UNREMEDIATED_STATUS:
-      return NO_REMEDIATION_LABEL;
-    case 'Fix in Progress':
-      return 'Fix in progress';
-    case 'Validation':
-      return 'Validating';
-    case 'Lightwell Network':
-      return 'Available in Lightwell Network';
-    default:
-      return status;
-  }
+  return getLwStatus(status).label ?? status;
 }
 
 export function vulnerabilityStatusLabel(

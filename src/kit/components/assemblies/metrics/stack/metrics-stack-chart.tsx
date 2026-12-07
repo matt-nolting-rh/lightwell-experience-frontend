@@ -1,15 +1,15 @@
-import { Content, Flex, FlexItem } from '@patternfly/react-core';
 import {
   Chart,
   ChartAxis,
   ChartBar,
+  ChartLabel,
   ChartStack,
   ChartTooltip,
   type ChartBarProps,
 } from '@patternfly/react-charts/victory';
-import type { CSSProperties, Ref } from 'react';
 
 import { mergeClassNames } from 'kit/components/components.config';
+import { useLwContainerWidth } from 'kit/hooks/useLwContainerWidth';
 import './metrics-stack-chart.css';
 
 export type LwMetricsStackBarDatum = {
@@ -17,6 +17,8 @@ export type LwMetricsStackBarDatum = {
   y: number;
   fill: string;
   supported?: boolean;
+  /** Optional extra line appended to this bar's tooltip. Call site composes the text. */
+  tooltipDetail?: string;
 };
 
 export type LwMetricsStackSeries = {
@@ -25,191 +27,149 @@ export type LwMetricsStackSeries = {
   data: LwMetricsStackBarDatum[];
 };
 
-export type LwMetricsStackA11yTable = {
-  caption: string;
-  columns: string[];
-  rows: { rowHeader: string; values: number[] }[];
-};
-
-export type LwMetricsStackLegendItem = {
-  id: string;
-  label: string;
-  fills: string[];
-};
-
-const DEFAULT_PADDING = { bottom: 65, left: 100, right: 20, top: 10 };
+const DEFAULT_PADDING = { bottom: 40, left: 100, right: 20, top: 10 };
 const DEFAULT_DOMAIN_PADDING = { x: [15, 15] as [number, number] };
-const LEGEND_SWATCH_SIZE = 12;
+/** Width used before the first measurement (and when nothing measures). */
+const DEFAULT_WIDTH = 500;
+/** Vertical space per category row. */
+const ROW_HEIGHT = 55;
 
 const BAR_STYLE: ChartBarProps['style'] = {
   data: { fill: ({ datum }) => (datum as LwMetricsStackBarDatum).fill },
 };
 
 const CATEGORY_AXIS_STYLE = { tickLabels: { fontSize: 14 } };
-const COUNT_AXIS_STYLE = {
-  tickLabels: { fontSize: 14 },
-  axisLabel: { fontSize: 14, padding: 50 },
-};
+const COUNT_AXIS_STYLE = { tickLabels: { fontSize: 14 } };
 
 const formatIntegerTicks = (tick: number): string =>
   Number.isInteger(tick) ? tick.toString() : '';
 
-const hasBarData = (bars: LwMetricsStackBarDatum[]): boolean => bars.some(({ y }) => y > 0);
+const UNSUPPORTED_NOTE = 'Unsupported';
 
-const getBarTooltipProps = (kind: string) => ({
-  labelComponent: <ChartTooltip constrainToVisibleArea />,
-  labels: ({ datum }: { datum: LwMetricsStackBarDatum }) =>
-    datum.y > 0
-      ? `${kind}: ${datum.y} packages${datum.supported === false ? ' (ecosystem unsupported)' : ''}`
-      : null,
-});
-
-const getLegendSwatchStyle = (fill: string): CSSProperties => ({
-  display: 'block',
-  width: LEGEND_SWATCH_SIZE,
-  height: LEGEND_SWATCH_SIZE,
-  backgroundColor: fill,
-});
-
-type ChartLegendProps = {
-  items: LwMetricsStackLegendItem[];
+/**
+ * Builds a bar's tooltip label: "{kind}: {y} packages" (`kind` omitted → the bar's
+ * category, for single-series charts), with an unsupported note
+ * and an optional call-site `tooltipDetail` appended on its own line. Returns null
+ * for empty bars (no tooltip). Exported for unit testing.
+ */
+export const buildBarTooltipLabel = (
+  kind: string | undefined,
+  datum: LwMetricsStackBarDatum,
+): string | null => {
+  if (datum.y <= 0) {
+    return null;
+  }
+  const base = `${kind ?? datum.x}: ${datum.y} packages${datum.supported === false ? ' (ecosystem unsupported)' : ''}`;
+  return datum.tooltipDetail ? `${base}\n${datum.tooltipDetail}` : base;
 };
 
-const ChartLegend = ({ items }: ChartLegendProps) => (
-  <Flex direction={{ default: 'column' }} gap={{ default: 'gapMd' }}>
-    {items.map(({ label, fills }) => (
-      <FlexItem key={label}>
-        <Flex direction={{ default: 'column' }} gap={{ default: 'gapXs' }}>
-          <FlexItem>
-            <Content component='p'>{label}</Content>
-          </FlexItem>
-          <FlexItem>
-            <Flex gap={{ default: 'gapXs' }}>
-              {fills.map((fill, index) => (
-                <FlexItem key={`${label}-${index}`}>
-                  <span style={getLegendSwatchStyle(fill)} />
-                </FlexItem>
-              ))}
-            </Flex>
-          </FlexItem>
-        </Flex>
-      </FlexItem>
-    ))}
-  </Flex>
-);
-
-const ChartA11yTable = ({ caption, columns, rows }: LwMetricsStackA11yTable) => (
-  <div className='pf-v6-screen-reader'>
-    <table>
-      <caption>{caption}</caption>
-      <thead>
-        <tr>
-          <th scope='col'>Category</th>
-          {columns.map((column) => (
-            <th key={column} scope='col'>
-              {column}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ rowHeader, values }) => (
-          <tr key={rowHeader}>
-            <th scope='row'>{rowHeader}</th>
-            {columns.map((column, index) => (
-              <td key={column}>{values[index]}</td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+const getBarTooltipProps = (kind: string | undefined) => ({
+  // Victory's default label lineHeight is 1 (cramped for multi-line tooltipDetail);
+  // loosen it so the breakdown lines have breathing room.
+  labelComponent: (
+    <ChartTooltip constrainToVisibleArea labelComponent={<ChartLabel lineHeight={1.5} />} />
+  ),
+  labels: ({ datum }: { datum: LwMetricsStackBarDatum }) => buildBarTooltipLabel(kind, datum),
+});
 
 export type LwMetricsStackChartProps = {
+  /**
+   * One layer per series, stacked per category. Every series lists the categories in
+   * the same order; Victory draws the first category at the bottom.
+   */
   series: LwMetricsStackSeries[];
-  width: number;
-  height: number;
-  containerRef?: Ref<HTMLDivElement>;
-  allowTooltip?: boolean;
-  showLegend?: boolean;
-  legendItems?: LwMetricsStackLegendItem[];
-  a11yTable?: LwMetricsStackA11yTable;
-  padding?: { bottom?: number; left?: number; right?: number; top?: number };
+  /** Screen-reader table caption. The table is built from `series`. */
+  caption: string;
+  /** Fixed width. Omit to measure the container (resize observer). */
+  width?: number;
+  /** Fixed height. Omit to size by category count. */
+  height?: number;
+  /** Document output (PDF): no tooltips, no measuring, no screen-reader table. */
+  isStatic?: boolean;
   className?: string;
 };
 
 /**
  * Kit **assembly** — PF stacked horizontal bar harness.
- * Call site owns series builders, fills, and resize measurement.
+ * Call site owns the series (categories, values, fills); the chart owns sizing,
+ * axes, tooltips, and the screen-reader table.
  */
 export function LwMetricsStackChart({
   series,
-  width,
-  height,
-  containerRef,
-  allowTooltip = true,
-  showLegend = false,
-  legendItems,
-  a11yTable,
-  padding = DEFAULT_PADDING,
+  caption,
+  width: fixedWidth,
+  height: fixedHeight,
+  isStatic = false,
   className,
 }: LwMetricsStackChartProps) {
-  const plot = (
-    <div
-      ref={containerRef}
-      aria-hidden
-      className={mergeClassNames('lw-c-metrics-stack-chart__plot', className)}
-      style={{ width: '100%' }}
-    >
-      <Chart
-        horizontal
-        domainPadding={DEFAULT_DOMAIN_PADDING}
-        height={height}
-        width={width}
-        padding={padding}
-      >
-        <ChartAxis style={CATEGORY_AXIS_STYLE} />
-        <ChartAxis
-          dependentAxis
-          tickFormat={formatIntegerTicks}
-          showGrid
-          style={COUNT_AXIS_STYLE}
-          label={showLegend ? 'Packages' : undefined}
-        />
-        <ChartStack>
-          {series.map((layer) => (
-            <ChartBar
-              key={layer.id}
-              data={layer.data}
-              style={BAR_STYLE}
-              {...(allowTooltip && hasBarData(layer.data) ? getBarTooltipProps(layer.label) : {})}
-            />
-          ))}
-        </ChartStack>
-      </Chart>
-    </div>
-  );
-
-  if (showLegend && legendItems != null) {
-    return (
-      <div className={mergeClassNames('lw-c-metrics-stack-chart', className)}>
-        <Flex gap={{ default: 'gapLg' }} alignItems={{ default: 'alignItemsCenter' }}>
-          <FlexItem flex={{ default: 'flex_1' }} style={{ minWidth: 0 }}>
-            {plot}
-          </FlexItem>
-          <FlexItem>
-            <ChartLegend items={legendItems} />
-          </FlexItem>
-        </Flex>
-      </div>
-    );
-  }
+  const measured = useLwContainerWidth(DEFAULT_WIDTH);
+  const width = fixedWidth ?? (isStatic ? DEFAULT_WIDTH : measured.width);
+  const categories = series[0]?.data ?? [];
+  const height =
+    fixedHeight ?? DEFAULT_PADDING.top + DEFAULT_PADDING.bottom + categories.length * ROW_HEIGHT;
 
   return (
     <div className={mergeClassNames('lw-c-metrics-stack-chart', className)}>
-      {plot}
-      {a11yTable != null ? <ChartA11yTable {...a11yTable} /> : null}
+      <div
+        ref={fixedWidth == null && !isStatic ? measured.containerRef : undefined}
+        aria-hidden
+        className='lw-c-metrics-stack-chart__plot'
+      >
+        <Chart
+          horizontal
+          domainPadding={DEFAULT_DOMAIN_PADDING}
+          height={height}
+          width={width}
+          padding={DEFAULT_PADDING}
+        >
+          <ChartAxis style={CATEGORY_AXIS_STYLE} />
+          <ChartAxis
+            dependentAxis
+            tickFormat={formatIntegerTicks}
+            showGrid
+            style={COUNT_AXIS_STYLE}
+          />
+          <ChartStack>
+            {series.map((layer) => (
+              <ChartBar
+                key={layer.id}
+                data={layer.data}
+                style={BAR_STYLE}
+                {...(!isStatic
+                  ? getBarTooltipProps(series.length > 1 ? layer.label : undefined)
+                  : {})}
+              />
+            ))}
+          </ChartStack>
+        </Chart>
+      </div>
+      {!isStatic ? (
+        <div className='pf-v6-screen-reader'>
+          <table>
+            <caption>{caption}</caption>
+            <thead>
+              <tr>
+                <th scope='col'>Category</th>
+                {series.map(({ id, label }) => (
+                  <th key={id} scope='col'>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {categories.map(({ x, supported }, index) => (
+                <tr key={x}>
+                  <th scope='row'>{supported === false ? `${x} (${UNSUPPORTED_NOTE})` : x}</th>
+                  {series.map(({ id, data }) => (
+                    <td key={id}>{data[index]?.y ?? 0}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
     </div>
   );
 }

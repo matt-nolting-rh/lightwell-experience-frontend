@@ -9,7 +9,7 @@ import {
   type BeaconVulnerabilityFilters,
   type LightwellVulnerabilityCollectionResponse,
 } from 'services/Lightwell/BeaconApi';
-import type { VulnerabilityTableColumn } from '../utils/vulnerabilityTableColumns';
+import type { VulnerabilityExportColumn } from '../utils/vulnerabilityTableColumns';
 
 export const BEACON_PDF_MANIFEST = '/apps/lightwell-experience/fed-mods.json';
 export const BEACON_PDF_SCOPE = 'lightwellExperience';
@@ -24,7 +24,7 @@ export function formatBeaconPdfGeneratedAt(date: Date = new Date()): string {
   return `${day} ${month} ${year}`;
 }
 
-export type BeaconPdfColumn = Pick<VulnerabilityTableColumn, 'key' | 'title'>;
+export type BeaconPdfColumn = VulnerabilityExportColumn;
 
 /** Approximate character widths used to pick portrait vs landscape. */
 const COLUMN_PDF_WIDTH: Record<string, number> = {

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { LwDataView } from 'kit/components/assemblies';
 import {
   Alert,
   AlertActionLink,
   Bullseye,
   ButtonVariant,
-  Content,
   Divider,
   Flex,
   FlexItem,
@@ -23,7 +23,7 @@ import { CheckCircleIcon, DownloadIcon, PlusCircleIcon, TrashIcon } from '@patte
 import { createUseStyles } from 'react-jss';
 import { capitalize } from 'lodash';
 
-import { LwButton } from 'kit/components/primitives';
+import { LwButton, LwContent } from 'kit/components/primitives';
 import type {
   ClearinghouseSubmissionFile,
   SubmissionStatus,
@@ -36,7 +36,11 @@ import type { SubmissionDrawerTab } from '../hooks/useSubmissionDrawerParams';
 import { usePendingReproducers } from './PendingReproducersContext';
 import SubmissionEcosystemChart from './SubmissionEcosystemChart';
 import SubmissionPackageSummary, { pluralizePackages } from './SubmissionPackageSummary';
-import SubmissionPackagesTable from './SubmissionPackagesTable';
+import { useSubmissionPackagesTable } from '../hooks/useSubmissionPackagesTable';
+import {
+  SUBMISSION_PACKAGE_COLUMNS,
+  toSubmissionPackageItem,
+} from '../utils/submissionPackageColumns';
 import SubmissionFindingsSummary from './SubmissionFindingsSummary';
 import ReproducerScanStatus from './ReproducerScanStatus';
 
@@ -145,15 +149,12 @@ export const useSubmissionDetailsView = ({
   const classes = useStyles();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resendInputRef = useRef<HTMLInputElement>(null);
-  // Bumped by "View invalid packages" to remount the table filtered to invalid ones.
-  const [invalidFilterKey, setInvalidFilterKey] = useState(0);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [localTab, setLocalTab] = useState<SubmissionDrawerTab>('reproducers');
   // The drawer swaps uuids in place (a resend opens the replacement), so start fresh.
   const [stateUuid, setStateUuid] = useState(uuid);
   if (stateUuid !== uuid) {
     setStateUuid(uuid);
-    setInvalidFilterKey(0);
     setConfirm(null);
     setLocalTab('reproducers');
   }
@@ -171,6 +172,16 @@ export const useSubmissionDetailsView = ({
     const pending = takePending(uuid);
     if (pending?.length) addFiles(pending);
   }, [uuid]);
+
+  const packageEcosystems = useMemo(
+    () => submission?.package_summary?.ecosystems.map(({ ecosystem }) => ecosystem) ?? [],
+    [submission?.package_summary],
+  );
+  const packagesTable = useSubmissionPackagesTable(
+    uuid,
+    packageEcosystems,
+    currentTab === 'packages',
+  );
 
   if (isLoading) {
     return {
@@ -212,7 +223,7 @@ export const useSubmissionDetailsView = ({
   };
 
   const showInvalidPackages = () => {
-    setInvalidFilterKey((key) => key + 1);
+    packagesTable.showInvalid();
     handleTabSelect('packages');
   };
 
@@ -272,12 +283,12 @@ export const useSubmissionDetailsView = ({
         <FlexItem grow={{ default: 'grow' }}>
           <Stack>
             <StackItem>
-              <Content component='p'>
+              <LwContent component='p'>
                 <code>{file.filename}</code>
-              </Content>
+              </LwContent>
             </StackItem>
             <StackItem>
-              <Content component='small'>{uploadedLabel}</Content>
+              <LwContent component='small'>{uploadedLabel}</LwContent>
             </StackItem>
             {file.scan_status ? (
               <StackItem>
@@ -349,9 +360,9 @@ export const useSubmissionDetailsView = ({
         ))
       ) : isAddingFiles ? null : (
         <StackItem>
-          <Content component='small' data-ouia-component-id='submission-details-empty'>
+          <LwContent component='small' data-ouia-component-id='submission-details-empty'>
             No reproducer files have been added to this submission.
-          </Content>
+          </LwContent>
         </StackItem>
       )}
 
@@ -370,7 +381,7 @@ export const useSubmissionDetailsView = ({
       <>
         <Stack hasGutter data-ouia-component-id='submission-details'>
           <StackItem>
-            <Content component='small'>Filename</Content>
+            <LwContent component='small'>Filename</LwContent>
           </StackItem>
           <StackItem>
             <Flex
@@ -399,7 +410,7 @@ export const useSubmissionDetailsView = ({
           <StackItem>
             <Flex gap={{ default: 'gapSm' }} alignItems={{ default: 'alignItemsCenter' }}>
               <FlexItem>
-                <Content component='small'>Status:</Content>
+                <LwContent component='small'>Status:</LwContent>
               </FlexItem>
               <FlexItem>
                 <Label isCompact color={statusColor[submission.status]}>
@@ -488,11 +499,37 @@ export const useSubmissionDetailsView = ({
                     {packageSummary.ecosystems.length ? (
                       <SubmissionEcosystemChart ecosystems={packageSummary.ecosystems} />
                     ) : null}
-                    <SubmissionPackagesTable
-                      key={invalidFilterKey}
-                      initialValidity={invalidFilterKey ? ['invalid'] : undefined}
-                      uuid={uuid}
-                      ecosystems={packageSummary.ecosystems.map(({ ecosystem }) => ecosystem)}
+                    <LwDataView
+                      aria-label='Submission packages table'
+                      containerOuiaId='submission-packages'
+                      // The drawer tab is already the container chrome; compact density
+                      // is the kit's opt-in for drawers/modals.
+                      isCardless
+                      isCompact
+                      columns={SUBMISSION_PACKAGE_COLUMNS}
+                      items={packagesTable.packages.map((pkg, index) =>
+                        toSubmissionPackageItem(
+                          pkg,
+                          (packagesTable.pagination.page - 1) * packagesTable.pagination.perPage +
+                            index,
+                        ),
+                      )}
+                      isResident={false}
+                      isLoading={packagesTable.isLoading}
+                      isPlaceholderData={packagesTable.isPlaceholderData}
+                      isError={packagesTable.isError}
+                      errorState={{ titleText: 'Unable to load packages' }}
+                      emptyState={{
+                        titleText: 'No packages match the current filters',
+                        bodyText: 'Reset filters to show more results.',
+                        noData: { titleText: 'No packages found in this submission' },
+                      }}
+                      filters={{
+                        groups: packagesTable.filterGroups,
+                        values: packagesTable.filterValues,
+                        onChange: packagesTable.onFilterChange,
+                      }}
+                      pagination={packagesTable.pagination}
                     />
                   </div>
                 </Tab>
@@ -501,7 +538,7 @@ export const useSubmissionDetailsView = ({
           ) : (
             <>
               <StackItem>
-                <Content component='h4'>Reproducers ({reproducerFiles.length})</Content>
+                <LwContent component='h4'>Reproducers ({reproducerFiles.length})</LwContent>
               </StackItem>
               {reproducersSection}
             </>
@@ -527,64 +564,52 @@ export const useSubmissionDetailsView = ({
       </>
     ),
     footer: showFooter ? (
-      <Flex
-        justifyContent={{ default: 'justifyContentFlexEnd' }}
-        alignItems={{ default: 'alignItemsCenter' }}
-        spaceItems={{ default: 'spaceItemsSm' }}
-      >
+      <>
         {canDelete ? (
-          <FlexItem>
-            <LwButton
-              variant='danger'
-              isDisabled={isMutating}
-              onClick={confirmDeleteAll}
-              ouiaId='delete-all'
-            >
-              Delete all
-            </LwButton>
-          </FlexItem>
+          <LwButton
+            variant='danger'
+            isDisabled={isMutating}
+            onClick={confirmDeleteAll}
+            ouiaId='delete-all'
+          >
+            Delete all
+          </LwButton>
         ) : null}
         {canSubmit ? (
-          <FlexItem>
-            <LwButton
-              variant='primary'
-              isLoading={isSubmitting}
-              isDisabled={isMutating}
-              onClick={confirmSubmit}
-              ouiaId='submit-for-validation'
-            >
-              Submit
-            </LwButton>
-          </FlexItem>
+          <LwButton
+            variant='primary'
+            isLoading={isSubmitting}
+            isDisabled={isMutating}
+            onClick={confirmSubmit}
+            ouiaId='submit-for-validation'
+          >
+            Submit
+          </LwButton>
         ) : null}
         {canDownload ? (
-          <FlexItem>
-            <LwButton
-              variant='secondary'
-              icon={isDownloadingArchive ? undefined : <DownloadIcon />}
-              isLoading={isDownloadingArchive}
-              isDisabled={isDownloadingArchive}
-              onClick={downloadArchive}
-              ouiaId='download-archive'
-            >
-              Download all
-            </LwButton>
-          </FlexItem>
+          <LwButton
+            variant='secondary'
+            icon={isDownloadingArchive ? undefined : <DownloadIcon />}
+            isLoading={isDownloadingArchive}
+            isDisabled={isDownloadingArchive}
+            onClick={downloadArchive}
+            ouiaId='download-archive'
+          >
+            Download all
+          </LwButton>
         ) : null}
         {canProcess ? (
-          <FlexItem>
-            <LwButton
-              variant='primary'
-              isLoading={isProcessing}
-              isDisabled={isMutating}
-              onClick={confirmProcess}
-              ouiaId='mark-processed'
-            >
-              Mark as processed
-            </LwButton>
-          </FlexItem>
+          <LwButton
+            variant='primary'
+            isLoading={isProcessing}
+            isDisabled={isMutating}
+            onClick={confirmProcess}
+            ouiaId='mark-processed'
+          >
+            Mark as processed
+          </LwButton>
         ) : null}
-      </Flex>
+      </>
     ) : null,
   };
 };

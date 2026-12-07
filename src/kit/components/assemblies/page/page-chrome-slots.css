@@ -44,6 +44,19 @@
   }
 }
 
+/* Explicit sizing (`size` prop) — wins over the sibling-order defaults above. */
+.lw-c-page-header .lw-c-page-header-chrome-slots > .lw-c-page-header-chrome-slot.lw-m-fit {
+  flex: none;
+  align-items: start;
+}
+
+.lw-c-page-header .lw-c-page-header-chrome-slots > .lw-c-page-header-chrome-slot.lw-m-fill {
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+  justify-content: center;
+}
+
 .lw-c-page-header-chrome-slot {
   display: flex;
   flex-direction: column;

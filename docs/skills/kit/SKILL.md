@@ -100,6 +100,12 @@ that patch as "the pattern." `LwDataView` will be a whole assembly where pages
 hydrate it, or it has failed. Full treatment:
 [perspective.md](perspective.md#assembly-completeness--hydrate-dont-implement).
 
+**Align to the model, not the code:** existing code (human- or agent-written) is
+evidence of intent — screen, copy, data — not a spec. Never preserve a file,
+component, or map because it exists; translating an anti-pattern into `Lw*` syntax
+is not alignment. Every page file must earn its place:
+[perspective.md § Page files](perspective.md#page-files-must-earn-their-place).
+
 ---
 
 ## Before you write — questions
@@ -123,7 +129,10 @@ hydrate it, or it has failed. Full treatment:
     user did not state it. Do not assume `spaceAround` / `spaceBetween` / `center`.
 12. **Base support or exotic?** Unit CSS states the contract — refuse situational
     `:has` / `:nth-child` policy stacks; prefer an explicit class/prop.
-13. **PF layout scope?** Is `Flex` / `FlexItem` / `Grid` being used inside the assembly
+13. **Does this page file need to exist?** Domain logic / copy / plain-data catalog /
+    hook → yes. Reshapes data for a kit unit, renders cells or chrome, or has no
+    importer → kit gap; add the capability, delete the file.
+14. **PF layout scope?** Is `Flex` / `FlexItem` / `Grid` being used inside the assembly
     for its own internal arrangement? → plain HTML host + co-located CSS. PF layout
     components are for landmark sections, not internal component structure.
 
@@ -268,7 +277,10 @@ Before a new file, wrapper, hook, or DTO:
 | ------- | ---- |
 | Loading UI | shared status assembly; conditional in return |
 | New table shell | extend kit assembly `LwDataView` |
-| New columns | domain catalog + keyed rows; shell owns `manageColumns` |
+| New columns | `.ts` catalog (`key`, `cell`, `type`, `detail`, `isSticky`, `isShown`) + `items` (records with `id`, display values by key); the kit builds cells, sticky offsets, sort values; the same catalog feeds `columns` and `manageColumns` (`onApply` returns it). A page cell renderer or row builder is a missing column `type` |
+| One typed value outside a table (status counts in a description list) | `LwValue type` — same rendering as the column |
+| Filter checkboxes / search debounce / error body around a table | `LwDataView` `filters={{ groups, values, onChange }}`, `search` (`minLength`), `isError` — the panel is the filter surface; pages own only which groups exist and how values map to the API |
+| Drawer body: a record's details, a table, footer buttons | `LwDrawer` slots — `panelDetails` (description-list items, no heading of its own), `panelContent` (e.g. `LwDataView title`), `panelFooter` (`LwButton`s; the kit lays out the row). PF spaces the body sections. A page drawer-body component or footer `Flex` is a missing slot |
 | `color="orange"` in page | `severity` on `LwLabel`; map in primitive harness |
 | Dropdown / MenuToggle tree copied in a page | extract or reuse primitive `LwMenu`; domain keeps handlers |
 | Export / kebab / actions menu with product fetch | `LwMenu` + domain shell — do not kit-ify fetch/PDF |
@@ -522,6 +534,14 @@ Example — one page header, plain or hero surface:
 | tsc green, UI broken | Smoke route |
 | Bare metric number in chrome / title | PF `Truncate` — stacked count cell and `LwMetricsStepper` values: container Truncate (width-based; `maxCharsDisplayed` would disable it); single-line title run only: `maxCharsDisplayed` (`pf-m-fixed`) so `inline-grid` does not break the line |
 | Page hand-rolls active-state derivation, panel-expand breakpoint state, or raw PF filter wiring the assembly could own | Extend the assembly; delete the page copy. Example: three `LwDataView` consumers each independently called `useTableActiveState` and wired raw PF `DataViewFilters` before `isLoading` derivation and a filter capability existed in the assembly — the fix is in `LwDataView`, not a fourth bespoke copy |
+| Existing file kept and re-skinned with `Lw*` names (aligning the anti-pattern) | Start from intent → kit unit → missing capability; delete the file |
+| Page map `status → color / icon / label` (or a second copy of one) | Status registry in `components.config.ts`; pages pass raw domain values |
+| Page "model" that reshapes data into kit props (`x` labels, tooltip formatters, step variants, heights) | Kit default derived from `status` / values; page passes data inline |
+| `utils/*.tsx` cell renderers or row builders | `LwDataView` column types; rows are records; catalogs are `.ts` data |
+| Page component arranging kit units (drawer head, titled table) | Slot on the unit (`panelTitle`, `panelLabels`, table `title`) |
+| Prop every call site repeats (`position='end'`) | Kit default (or PF's own) — delete from call sites |
+| Helper moved / renamed instead of removed | Ask whether it needs to exist; relocating is not aligning |
+| File with no importer | Delete (Rule 0) |
 | Consumer re-pointed onto an assembly before the capability it needs exists there | Hold the re-point; finish the assembly first. Re-pointing early is what produced the hand-rolled copies above in the first place |
 
 Extended: [examples.md](examples.md).
@@ -567,6 +587,9 @@ Structure review without smoke is incomplete.
 - [ ] Assembly complete for what this page needs — or is the page compensating for a gap?
 - [ ] If ≥2 consumers hand-roll the same workaround, promote it before re-pointing more consumers
 - [ ] New logic lands in Kit or the page only — never a pre-existing non-Kit file, even one already imported
+- [ ] Every touched page file passes "does this need to exist?" — inventory first, then subtract
+- [ ] No look map outside the status registry; pages pass raw domain values
+- [ ] Old code used for intent (copy, data rules) only — its structure was not preserved
 
 ---
 

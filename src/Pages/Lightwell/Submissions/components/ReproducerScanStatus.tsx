@@ -1,4 +1,4 @@
-import { Content } from '@patternfly/react-core';
+import { LwContent } from 'kit/components/primitives';
 
 import type {
   ClearinghouseFileNotScannedReason,
@@ -33,11 +33,11 @@ const ReproducerScanStatus = ({ file }: ReproducerScanStatusProps) => {
 
   if (status === 'not_scanned') {
     return (
-      <Content component='small' data-ouia-component-id={ouiaId}>
+      <LwContent component='small' data-ouia-component-id={ouiaId}>
         {reason && notScannedReasonText[reason]
           ? `Not scanned — ${notScannedReasonText[reason]}`
           : 'Not scanned'}
-      </Content>
+      </LwContent>
     );
   }
 
@@ -55,11 +55,11 @@ const ReproducerScanStatus = ({ file }: ReproducerScanStatusProps) => {
   }
 
   return (
-    <Content component='small' data-ouia-component-id={ouiaId}>
+    <LwContent component='small' data-ouia-component-id={ouiaId}>
       {isPartial
         ? 'Partly scanned — nothing flagged in its text files'
         : 'Scanned — nothing flagged'}
-    </Content>
+    </LwContent>
   );
 };
 

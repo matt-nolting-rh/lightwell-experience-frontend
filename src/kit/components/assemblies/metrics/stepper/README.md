@@ -7,27 +7,27 @@
 
 Reusable **metrics stepper** for Lightwell: hydratable progress metrics any page
 can drop in. Not Beacon-specific. Beacon mounts via `LwPageHeader hero` children
-composition (`PageChromeSlots`) and maps domain → `stepIcon` colors; the kit
+composition (`PageChromeSlots`) and passes each step's `status`; the kit
 unit stays product-agnostic.
 
 ## What it can do
 
-| Capability        | Notes                                                                                        |
-| ----------------- | -------------------------------------------------------------------------------------------- |
-| Unhydrated shell  | All steps `variant="pending"` (empty circles); titles hidden via kit CSS                     |
-| Hydrated metrics  | Titles with **stacked** count + label; call-site PF `variant` / `isCurrent` / `icon`         |
-| Icon tooltips     | Hover on the **step icon** (titles stay plain — no title help-text)                          |
-| Custom icons      | `steps[].icon` → PF `ProgressStep` `icon` (see PF “With custom icons”)                       |
-| Config icon fills | `steps[].color` → `lightwellConfig.colors.stepIcon` via `--lw-metrics-step-icon-bg`          |
-| Truncated counts  | String/number `value` → PF `Truncate` (container / width ellipsis — not `maxCharsDisplayed`) |
-| Count rule        | Hydrated count: `3xl` + heading bold                                                         |
-| Label rule        | Label `border-block-end` uses `--lw-metrics-step-icon-bg`; labels hidden below xl (`75rem`)  |
-| Hydrate motion    | Whole band reveals **left → right** (`clip-path`); `prefers-reduced-motion` disables         |
-| Kit host          | PF `ProgressStepper` root — logic harness, not a DOM wrap                                    |
+| Capability       | Notes                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| Unhydrated shell | All steps `variant="pending"` (empty circles); titles hidden via kit CSS                     |
+| Hydrated metrics | Titles with **stacked** count + label; a `value` of 0 is `pending`; call-site `variant` wins |
+| Icon tooltips    | Hover on the **step icon** (titles stay plain — no title help-text)                          |
+| Custom icons     | `steps[].icon` → PF `ProgressStep` `icon` (see PF “With custom icons”)                       |
+| Status steps     | `steps[].status` → icon, label, and icon background (`--lw-metrics-step-icon-bg`)            |
+| Truncated counts | String/number `value` → PF `Truncate` (container / width ellipsis — not `maxCharsDisplayed`) |
+| Count rule       | Hydrated count: `3xl` + heading bold                                                         |
+| Label rule       | Label `border-block-end` uses `--lw-metrics-step-icon-bg`; labels hidden below xl (`75rem`)  |
+| Hydrate motion   | Whole band reveals **left → right** (`clip-path`); `prefers-reduced-motion` disables         |
+| Kit host         | PF `ProgressStepper` root — logic harness, not a DOM wrap                                    |
 
 **Subtract PF:** connectors / alignment stay PatternFly (default = left;
-omit `isCenterAligned`). Compact is refused. Icon **background** fills come from tenant `stepIcon` tokens
-when `color` is set. Call site maps domain → key; kit does not invent paints.
+omit `isCenterAligned`). Compact is refused. Icon, label and icon **background** come from the status registry
+when `status` is set. Call site passes the raw status; kit does not invent paints.
 Hydrated `value` stacks **above** the label — not PF `description`, not an inline `&nbsp;` run.
 
 ## How it works
@@ -82,13 +82,13 @@ import RhUiPendingIcon from '@patternfly/react-icons/dist/esm/icons/rh-ui-pendin
 Renders as a **column** under each icon — count above label (e.g. `4` / `Submitted`).
 String/number counts use PF `Truncate` (width ellipsis). Spacing is CSS `gap`, not `&nbsp;`.
 
-| Prop            | Role                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `steps`         | `{ id, label, tooltip?, value?, variant?, isCurrent?, icon?, color? }[]`                    |
-| `steps[].color` | `LwStepIconColorKey` → icon background via config (hydrated only)                           |
-| `steps[].value` | Stacked above label when hydrated; string/number → PF `Truncate`                            |
-| `isHydrated`    | `false` → pending + titles hidden; `true` → titles/values + call-site variants/icons/colors |
-| `…rest`         | PF `ProgressStepper` passthrough (`isCenterAligned`, `isVertical`, …) — not `isCompact`     |
+| Prop             | Role                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `steps`          | `{ status?, id?, label?, tooltip?, value?, variant?, isCurrent?, icon? }[]` — `id` defaults to `status` |
+| `steps[].status` | Status → icon, label, icon background (paint hydrated only)                                             |
+| `steps[].value`  | Stacked above label when hydrated; string/number → PF `Truncate`                                        |
+| `isHydrated`     | `false` → pending + titles hidden; `true` → titles/values + call-site variants/icons/colors             |
+| `…rest`          | PF `ProgressStepper` passthrough (`isCenterAligned`, `isVertical`, …) — not `isCompact`                 |
 
 ## Related
 

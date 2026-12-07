@@ -1,4 +1,5 @@
-import { Flex, FlexItem, Icon, Label, SearchInput, Title } from '@patternfly/react-core';
+import { Flex, FlexItem, Icon, Label, SearchInput } from '@patternfly/react-core';
+import { LwTitle } from 'kit/components/primitives';
 import { RhUiArrowRightIcon } from '@patternfly/react-icons';
 import { ExpandableRowContent, Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { createUseStyles } from 'react-jss';
@@ -106,9 +107,9 @@ const AdvisoryRemediationsTab = ({ advisoryName, remediations }: AdvisoryRemedia
                 <Icon size='xl'>{getEcosystemIcon(ecosystem.name)}</Icon>
               </FlexItem>
               <FlexItem>
-                <Title headingLevel='h3' size='xl'>
+                <LwTitle headingLevel='h3' size='xl'>
                   {ecosystem.name}
-                </Title>
+                </LwTitle>
               </FlexItem>
             </Flex>
 
