@@ -12,4 +12,5 @@
   align-items: start;
   flex: 1;
   justify-content: space-evenly;
+  /* contain: inline-size layout style; */
 }

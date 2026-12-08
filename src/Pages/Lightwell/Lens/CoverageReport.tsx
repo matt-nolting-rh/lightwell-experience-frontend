@@ -15,7 +15,7 @@ import {
 // on chart routes only — see kit/components/assemblies/index.ts.
 import { LwMetricsDonutChart } from 'kit/components/assemblies/metrics/donut/metrics-donut-chart';
 import { LwMetricsStackChart } from 'kit/components/assemblies/metrics/stack/metrics-stack-chart';
-import { PageSection, Truncate } from '@patternfly/react-core';
+import { Flex, PageSection, Truncate } from '@patternfly/react-core';
 import text from '@patternfly/react-styles/css/utilities/Text/text';
 import { PlusIcon } from '@patternfly/react-icons';
 import ManifestFormatPopover from './components/ManifestFormatPopover';
@@ -245,31 +245,36 @@ const CoverageReport = () => {
       <LwPageHeader hero bodyWidth='100%' bodyMaxWidth='100%'>
         <PageChromeSlots>
           <PageChromeSlot>
-            <PageTitleStack title={matchAnalysisTitle} ouiaId='lightwell-coverage-header' />
-          </PageChromeSlot>
-          <PageChromeSlot size='fit'>
-            <LwButtonGroup>
-              <LwButton
-                variant='secondary'
-                icon={<PlusIcon />}
-                ouiaId='lightwell-new-analysis-button'
-                onClick={startOver}
-              >
-                New analysis
-              </LwButton>
-              <LwMenu
-                label='Export as'
-                busyLabel='Exporting'
-                isBusy={isExporting}
-                isDisabled={!report.uuid}
-                toggleProps={{ variant: 'primary', ouiaId: 'lightwell-coverage-export-toggle' }}
-                items={[
-                  { id: 'csv', children: 'CSV', onSelect: () => void handleExport('csv') },
-                  { id: 'json', children: 'JSON', onSelect: () => void handleExport('json') },
-                  { id: 'pdf', children: 'PDF', onSelect: () => void handleExport('pdf') },
-                ]}
-              />
-            </LwButtonGroup>
+           <Flex
+              gap={{ default: 'gapXl' }}
+              justifyContent={{ default: 'justifyContentSpaceBetween' }}
+              alignSelf={{ default: 'alignSelfStretch' }}
+              style={{ width: '100%' }}
+            >
+              <PageTitleStack title={matchAnalysisTitle} ouiaId='lightwell-coverage-header' />
+              <LwButtonGroup>
+                <LwButton
+                  variant='secondary'
+                  icon={<PlusIcon />}
+                  ouiaId='lightwell-new-analysis-button'
+                  onClick={startOver}
+                >
+                  New analysis
+                </LwButton>
+                <LwMenu
+                  label='Export as'
+                  busyLabel='Exporting'
+                  isBusy={isExporting}
+                  isDisabled={!report.uuid}
+                  toggleProps={{ variant: 'primary', ouiaId: 'lightwell-coverage-export-toggle' }}
+                  items={[
+                    { id: 'csv', children: 'CSV', onSelect: () => void handleExport('csv') },
+                    { id: 'json', children: 'JSON', onSelect: () => void handleExport('json') },
+                    { id: 'pdf', children: 'PDF', onSelect: () => void handleExport('pdf') },
+                  ]}
+                />
+              </LwButtonGroup>
+            </Flex>
           </PageChromeSlot>
         </PageChromeSlots>
 
